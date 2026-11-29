@@ -1,4 +1,4 @@
-﻿<#
+<#
   deploy.ps1 — 手动部署 payload 到设备（不刷模块，也不需要重启）
 
   用法：
@@ -46,7 +46,7 @@ Write-Host '[2/5] 生成设备端脚本 ...'
 $sh = @'
 #!/system/bin/sh
 SYS=/data/local/tmp/.sys
-GAME=com.tencent.KiHan
+GAME=com.corlos17.game
 PKG=com.sys.deskhelper
 SVC=$PKG/com.lcs.esp.OverlayService
 ZF=/data/local/tmp/re.zyg.fri/config.json
@@ -116,12 +116,12 @@ Write-Host '[3/5] 推送并执行 ...'
 
 if ($RestartGame) {
   Write-Host '[4/5] 重启游戏 ...'
-  & $Adb shell "am force-stop com.tencent.KiHan"
+  & $Adb shell "am force-stop com.corlos17.game"
   Start-Sleep -Seconds 2
-  & $Adb shell "monkey -p com.tencent.KiHan -c android.intent.category.LAUNCHER 1" | Out-Null
+  & $Adb shell "monkey -p com.corlos17.game -c android.intent.category.LAUNCHER 1" | Out-Null
   Write-Host '等待 25s 注入 ...'
   Start-Sleep -Seconds 25
-  & $Adb shell 'su -c "tail -2 /data/user/0/com.tencent.KiHan/files/.dh"'
+  & $Adb shell 'su -c "tail -2 /data/user/0/com.corlos17.game/files/.dh"'
 } else {
   Write-Host '[4/5] 跳过重启（加 -RestartGame 可自动重开）'
 }

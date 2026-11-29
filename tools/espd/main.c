@@ -32,6 +32,7 @@ typedef struct {
     const char *dir;
     int port, interval;
     int port_set, interval_set;   /* 命令行是否显式指定（conf 只在未指定时覆盖） */
+    int pkg_set;                  /* --pkg 是否显式指定；未指定时 daemon 从 espd.conf 读 pkg */
     int once;
 } opts;
 
@@ -388,7 +389,10 @@ static int transform_world(int pid, const resolve_ctx *r, uint64_t tr,
 
 /* ---------- daemon ---------- */
 
-static int mode_daemon(const opts *o) {
+static int mode_daemon(const opts *o_in) {
+    /* corlos17 适配：参数用局部副本，便于从 conf 覆写 pkg/so（原参数是 const） */
+    opts o_copy = *o_in;
+    opts *o = &o_copy;
     char conf_path[512], status_path[512];
     snprintf(conf_path, sizeof conf_path, "%s/espd.conf", o->dir);
     snprintf(status_path, sizeof status_path, "%s/status.json", o->dir);
@@ -423,6 +427,11 @@ static int mode_daemon(const opts *o) {
         }
         espd_log("首次启动：已从模板生成 %s", conf_path);
     }
+
+    /* corlos17 适配：包名/so 统一从 espd.conf 读取，避免每个脚本硬编码游戏包名。
+     * 命令行 --pkg / --so 仍可覆盖（调试其它目标时用）。 */
+    if (!o->pkg_set) o->pkg = conf_get(&cfg, "pkg", o->pkg);
+    o->so = conf_get(&cfg, "so", o->so);
 
     /* 单实例：supervisor 用 pidof 兜了一层，这里再用 flock 兜一层，
      * 防止两条启动路径同时拉起时抢同一个 UDP 端口。fd 故意不关，随进程退出释放。 */
@@ -659,7 +668,8 @@ static void usage(const char *p) {
 
 int main(int argc, char **argv) {
     opts o = { .pkg=ESPD_DEFAULT_PKG, .so=ESPD_DEFAULT_SO, .dir=ESPD_DEFAULT_DIR,
-               .port=ESPD_DEFAULT_PORT, .interval=33, .port_set=0, .interval_set=0, .once=0 };
+               .port=ESPD_DEFAULT_PORT, .interval=33, .port_set=0, .interval_set=0,
+               .pkg_set=0, .once=0 };
 
     signal(SIGTERM, on_signal);
     signal(SIGINT, on_signal);
@@ -669,7 +679,7 @@ int main(int argc, char **argv) {
 
     const char *scan_cls = NULL, *scan_ns = NULL;
     for (int i = 2; i < argc; i++) {
-        if (!strcmp(argv[i], "--pkg") && i + 1 < argc) o.pkg = argv[++i];
+        if (!strcmp(argv[i], "--pkg") && i + 1 < argc) { o.pkg = argv[++i]; o.pkg_set = 1; }
         else if (!strcmp(argv[i], "--so") && i + 1 < argc) o.so = argv[++i];
         else if (!strcmp(argv[i], "--dir") && i + 1 < argc) o.dir = argv[++i];
         else if (!strcmp(argv[i], "--port") && i + 1 < argc) { o.port = atoi(argv[++i]); o.port_set = 1; }

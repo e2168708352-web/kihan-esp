@@ -1,4 +1,6 @@
-// esp.js —— 火影忍者(com.tencent.KiHan) 取样器
+// esp.js —— corlos17 取样器（原火影 com.tencent.KiHan 参考实现改造）
+//   ★ corlos17 适配：把下面 OUT/HB 路径里的包名改成 corlos17 真实包名，
+//     并把下文 findClass 的类名/命名空间按 espd scan 结果替换。
 //   * 值类型返回一律走 il2cpp 的 *_Injected(ref T) 变体：
 //     ABI = void fn(T* ret, void* self, MethodInfo*)
 //     （直接调 get_position 会崩：12 字节结构体在 AAPCS64 走寄存器返回，没有 sret）
@@ -16,9 +18,9 @@
 // 文件日志默认关闭：游戏进程里留下任何 esp*.txt（文件 + fd）都是 ACE 最容易抓的硬证据。
 // 调试时把 FILE_LOG 改 true 再重载；日常保持 false，诊断只走 console.log（logcat/Frida tag）。
 var FILE_LOG = false;
-var OUT = "/data/user/0/com.tencent.KiHan/files/esp7.txt";
+var OUT = "/data/user/0/com.corlos17.game/files/esp7.txt";
 // 极小心跳（约 5s 一次），给开机守护判活用；名字刻意低调
-var HB = "/data/user/0/com.tencent.KiHan/files/.dh";
+var HB = "/data/user/0/com.corlos17.game/files/.dh";
 var hbF = null; try { hbF = new File(HB, "w"); } catch (e) {}
 function hb(s){ try{ if(hbF){ hbF.write(s+"\n"); hbF.flush(); } }catch(e){} }
 

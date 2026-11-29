@@ -18,12 +18,20 @@
 # 不做 force-stop —— 实测该 App 被停后会自行重启（父进程 zygote64），
 # 强行杀只会产生无意义的启动/停止循环。
 
-GAME=com.tencent.KiHan
-PKG=com.sys.deskhelper
-SVC=$PKG/com.lcs.esp.OverlayService
 DIR=/data/local/tmp/.esp
 PIDF=$DIR/desk-watch.pid
 LOG=$DIR/espd.log
+
+# corlos17 适配：包名从 espd.conf 读取，不再硬编码。
+conf_get() {
+  f="$1"; k="$2"; d="$3"
+  [ -f "$f" ] || { echo "$d"; return; }
+  v=$(grep -m1 "^${k}=" "$f" 2>/dev/null | cut -d= -f2- | tr -d ' \r\n')
+  [ -n "$v" ] && echo "$v" || echo "$d"
+}
+GAME=$(conf_get "$DIR/espd.conf" pkg "com.corlos17.game")
+PKG=$(conf_get "$DIR/espd.conf" overlay_pkg "com.sys.deskhelper")
+SVC=$PKG/com.lcs.esp.OverlayService
 
 log() { echo "$(date '+%m-%d %H:%M:%S') desk-watch: $*" >> "$LOG" 2>/dev/null; }
 

@@ -20,7 +20,9 @@
 #define ESPD_VERSION "2.0.0"
 
 #ifndef ESPD_DEFAULT_PKG
-#define ESPD_DEFAULT_PKG "com.tencent.KiHan"
+/* corlos17 适配：默认包名由 espd.conf 的 pkg= 决定；这里只是编译期兜底。
+ * 运行时 daemon 会优先读 conf，所以换游戏只改 /data/local/tmp/.esp/espd.conf。 */
+#define ESPD_DEFAULT_PKG "com.corlos17.game"
 #endif
 
 #define ESPD_DEFAULT_SO      "libil2cpp.so"

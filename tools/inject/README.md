@@ -33,7 +33,7 @@ $ndk = 'D:\iOS_Dev_Workspace\SDKs\android-sdk\ndk\28.2.13676358\toolchains\llvm\
 ## 用法
 
 ```sh
-su -c "/data/local/tmp/.sys/inject $(pidof com.tencent.KiHan) /data/local/tmp/.sys/libhw.so"
+su -c "/data/local/tmp/.sys/inject $(pidof com.corlos17.game) /data/local/tmp/.sys/libhw.so"
 ```
 
 ## 已知坑

@@ -463,7 +463,7 @@
     invoke-interface {p2, v0}, Lkotlin/jvm/functions/Function1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 
     .line 73
-    const-string p1, "echo ===deploy===\nsh /data/adb/modules/esp_local/bin/espd_boot.sh\necho ===done===\necho ===espd===; pidof espd-arm64 || echo NOT_RUNNING; echo ===module===; cat /data/adb/modules/esp_local/module.prop 2>/dev/null || echo NO_MODULE; echo ===status===; cat /data/local/tmp/.esp/status.json 2>/dev/null || echo NO_STATUS; echo ===log===; tail -n 20 /data/local/tmp/.esp/espd.log 2>/dev/null || echo NO_LOG; echo ===game===; pidof com.tencent.KiHan || echo none\n"
+    const-string p1, "echo ===deploy===\nsh /data/adb/modules/esp_local/bin/espd_boot.sh\necho ===done===\necho ===espd===; pidof espd-arm64 || echo NOT_RUNNING; echo ===module===; cat /data/adb/modules/esp_local/module.prop 2>/dev/null || echo NO_MODULE; echo ===status===; cat /data/local/tmp/.esp/status.json 2>/dev/null || echo NO_STATUS; echo ===log===; tail -n 20 /data/local/tmp/.esp/espd.log 2>/dev/null || echo NO_LOG; echo ===game===; G=$(grep -m1 ^pkg= /data/local/tmp/.esp/espd.conf 2>/dev/null | cut -d= -f2-); pidof $G || echo none\n"
 
     invoke-virtual {p0, p1}, Lcom/lcs/esp/Setup;->sh(Ljava/lang/String;)Ljava/lang/String;
 
@@ -639,7 +639,7 @@
     .line 121
     const-string v0, "toString(...)"
 
-    const-string v1, "pid=$(pidof com.tencent.KiHan); test -z $pid && { echo GAMEOFF; exit 0; }; ep=$(pidof espd-arm64); test -z $ep && { echo ESPOFF; exit 0; }; echo ESP=$ep GAME=$pid; grep -o cam.:[01] /data/local/tmp/.esp/status.json 2>/dev/null || echo NOSTATUS; echo CFGOK"
+    const-string v1, "G=$(grep -m1 ^pkg= /data/local/tmp/.esp/espd.conf 2>/dev/null | cut -d= -f2-); pid=$(pidof $G); test -z $pid && { echo GAMEOFF; exit 0; }; ep=$(pidof espd-arm64); test -z $ep && { echo ESPOFF; exit 0; }; echo ESP=$ep GAME=$pid; grep -o cam.:[01] /data/local/tmp/.esp/status.json 2>/dev/null || echo NOSTATUS; echo CFGOK"
 
     invoke-static {v1, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
 

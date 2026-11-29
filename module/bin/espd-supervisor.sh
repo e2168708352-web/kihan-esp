@@ -18,8 +18,19 @@ BIN=$MOD/bin/espd-arm64
 [ -x "$BIN" ] || BIN=$DIR/bin/espd-arm64
 CONF=$MOD/bin/espd.conf
 PIDF=$DIR/supervisor.pid
-GAME=com.tencent.KiHan
-OVERLAY=com.sys.deskhelper
+
+# corlos17 适配：包名不再硬编码，统一从 espd.conf 读取。
+# 配置由 supervisor 拷到 $DIR/espd.conf 后，daemon 与这里读的是同一份。
+conf_get() {
+  f="$1"; k="$2"; d="$3"
+  [ -f "$f" ] || { echo "$d"; return; }
+  v=$(grep -m1 "^${k}=" "$f" 2>/dev/null | cut -d= -f2- | tr -d ' \r\n')
+  [ -n "$v" ] && echo "$v" || echo "$d"
+}
+RCONF=$DIR/espd.conf
+[ -f "$RCONF" ] || RCONF=$CONF
+GAME=$(conf_get "$RCONF" pkg "com.corlos17.game")
+OVERLAY=$(conf_get "$RCONF" overlay_pkg "com.sys.deskhelper")
 SVC=$OVERLAY/com.lcs.esp.OverlayService
 
 mkdir -p "$DIR" 2>/dev/null

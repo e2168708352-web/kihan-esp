@@ -1,4 +1,4 @@
-﻿<#
+<#
   update-esp-js.ps1 — 热更新设备上的 esp.js
 
   用法：
@@ -48,4 +48,4 @@ $shPath = Join-Path $env:TEMP 'esp_update.sh'
 Write-Host ''
 Write-Host "本地 md5: $md5"
 Write-Host '设备 md5 应与之一致。然后强杀游戏重开：'
-Write-Host '  adb shell am force-stop com.tencent.KiHan'
+Write-Host '  adb shell am force-stop com.corlos17.game'

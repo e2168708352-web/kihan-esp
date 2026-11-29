@@ -7,9 +7,13 @@
 >
 > 官方**不会**索要账号密码、要求关闭安全软件，也不会通过 QQ 群 / 网盘直发安装包。详见 [SECURITY.md](SECURITY.md)。
 
-# kihan-esp
+# kihan-esp → corlos17 适配版
 
-火影忍者手游（`com.tencent.KiHan`，Unity + il2cpp）的**进程外只读** ESP 实现：root 守护进程 `espd` 站在游戏外面用 `process_vm_readv` 读内存、投影，通过 UDP 把坐标发给悬浮窗画。**游戏进程零注入、零线程、零外来 so、零文件写入**——不需要 Zygisk / ZygiskFrida / Frida gadget，不需要重启 zygote，不需要重启手机。
+> **本仓库是 kihan-esp 针对 corlos17 的适配版。**
+> 所有硬编码的游戏包名（`com.tencent.KiHan`）已改为从 `espd.conf` 读取，默认占位 `com.corlos17.game`。
+> **首次使用必须真机校准**：见 [docs/CORLOS17.md](docs/CORLOS17.md)（确定包名 → 跑 `tools/probe-corlos17.sh` 探测类 → 填 conf）。
+
+原版说明（机制相同）：火影忍者手游（Unity + il2cpp）的**进程外只读** ESP 实现：root 守护进程 `espd` 站在游戏外面用 `process_vm_readv` 读内存、投影，通过 UDP 把坐标发给悬浮窗画。**游戏进程零注入、零线程、零外来 so、零文件写入**——不需要 Zygisk / ZygiskFrida / Frida gadget，不需要重启 zygote，不需要重启手机。
 
 只画「自己→敌人」直线：无四角框、无箭头、不显示血量。
 

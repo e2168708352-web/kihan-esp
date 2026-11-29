@@ -21,6 +21,13 @@ W=/data/local/tmp/.esp
 BIN=$W/bin
 LOG=$W/espd.log
 
+# corlos17 适配：包名从 espd.conf 读取，不再硬编码。
+conf_get() {
+  f="$1"; k="$2"; d="$3"
+  [ -f "$f" ] || { echo "$d"; return; }
+  v=$(grep -m1 "^${k}=" "$f" 2>/dev/null | cut -d= -f2- | tr -d ' \r\n')
+  [ -n "$v" ] && echo "$v" || echo "$d"
+}
 echo "=========================================="
 echo " espd boot (临时 root 模式)"
 echo "=========================================="
@@ -96,6 +103,10 @@ elif [ ! -f "$W/espd.conf" ]; then
   echo "    !! 无 espd.conf，daemon 会自己生成（需模块模板）"
 fi
 
+# 配置就绪后再读包名（此时 $W/espd.conf 已存在）；模板兜底防首次缺失。
+GAME=$(conf_get "$W/espd.conf" pkg "com.corlos17.game")
+OVERLAY=$(conf_get "$W/espd.conf" overlay_pkg "com.sys.deskhelper")
+
 # ---------- 3. 起 supervisor ----------
 echo ""
 echo "[3] 启动 espd"
@@ -160,7 +171,7 @@ fi
 # ---------- 4. desk ----------
 echo ""
 echo "[4] 悬浮窗"
-if pm list packages 2>/dev/null | grep -q "package:com.sys.deskhelper"; then
+if pm list packages 2>/dev/null | grep -q "package:$OVERLAY"; then
   echo "    已安装 ✓"
 else
   if [ -f "$M/esp/esp.apk" ]; then
@@ -170,7 +181,7 @@ else
     echo "    !! 无 esp.apk"
   fi
 fi
-appops set com.sys.deskhelper SYSTEM_ALERT_WINDOW allow 2>/dev/null && echo "    悬浮窗权限 ✓"
+appops set "$OVERLAY" SYSTEM_ALERT_WINDOW allow 2>/dev/null && echo "    悬浮窗权限 ✓"
 
 # ---------- 5. 状态汇总 ----------
 echo ""
@@ -179,7 +190,7 @@ echo "    espd:  $(pidof espd-arm64 || echo NOT_RUNNING)"
 # 不能用 pidof -x espd-supervisor.sh —— 脚本是以 "sh 脚本" 跑的，进程名是 sh。
 SUPP=$(cat "$W/supervisor.pid" 2>/dev/null | tr -d ' \n')
 if [ -n "$SUPP" ] && [ -d "/proc/$SUPP" ]; then echo "    sup:   $SUPP"; else echo "    sup:   -"; fi
-echo "    游戏:  $(pidof com.tencent.KiHan || echo '未运行（开游戏后自动接管）')"
+echo "    游戏:  $(pidof "$GAME" || echo '未运行（开游戏后自动接管）')"
 echo ""
 echo "    日志: tail $W/espd.log"
 echo "    状态: cat  $W/status.json"
