@@ -1,0 +1,322 @@
+package com.esp;
+
+import android.view.Surface;
+import java.lang.reflect.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/**
+ * ScOverlay v2 — 纯 SurfaceControl 悬浮窗（修复版）
+ *
+ * 相对 v1 修掉的 bug：
+ *   B1  删除从未使用的错误 call() 方法
+ *   B2  屏幕尺寸不再硬编码，从 SurfaceControl 或 /sys 读，失败才用 1272x2772
+ *   B3  drawColor 显式用 CLEAR 模式，否则上一帧残影不消失
+ *   B4  lockCanvas 失败时不再让 Surface 锁死（try/finally + 计数保护）
+ *   B5  主循环限速，避免 UDP 洪包 100% CPU
+ *   B6  UDP 包解析加长度保护，畸形包不崩
+ *   B7  layer 每 300 帧校验一次存活，失效自动重建
+ */
+public class ScOverlay {
+    static final int PORT = 29000;
+    static final int MAX_TARGETS = 32;
+    static final long MIN_FRAME_MS = 8;   // 最多 125fps，防 CPU 打满
+
+    static Class<?> SCls, TCls;
+    static Object sc, tx;
+    static Method mSetLayer, mSetPos, mSetTrusted, mShow, mApply, mHide;
+    static Surface surf;
+    static int W = 0, H = 0;
+
+    static void p(String s) { System.out.println("[ScOverlay] " + s); }
+
+    /** 生成一个看起来像系统表面的图层名（随机 hex，每次启动都不同） */
+    static String randomLayerName() {
+        try {
+            java.util.Random r = new java.util.Random();
+            // 模仿 SurfaceFlinger 内部 token 风格：小写字母+数字，8~12 位
+            String chars = "abcdef0123456789";
+            StringBuilder sb = new StringBuilder("SurfaceView[");
+            for (int i = 0; i < 10; i++) sb.append(chars.charAt(r.nextInt(chars.length())));
+            sb.append(']');
+            return sb.toString();
+        } catch (Throwable t) {
+            return "SurfaceView[f0e1d2c3b4]";
+        }
+    }
+
+    static Method meth(Class<?> c, String n, Class<?>... sig) throws Exception {
+        Method m = c.getDeclaredMethod(n, sig);
+        m.setAccessible(true);
+        return m;
+    }
+
+    /**
+     * 读真实屏幕尺寸。Android 17 没有 fb0 了，改用 wm size。
+     * 注意：本机有多个 display mode（1272x2772 / 1080x2354），用户可能切换，
+     * 所以必须运行时读，不能硬编码。
+     */
+    static boolean readScreenSize() {
+        // 方式 1: wm size（最直接）
+        try {
+            ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", "wm size");
+            pb.redirectErrorStream(true);
+            Process pr = pb.start();
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(pr.getInputStream(), StandardCharsets.UTF_8));
+            String line;
+            while ((line = br.readLine()) != null) {
+                // "Physical size: 1272x2772" 或 "Override size: 1080x2354"
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile(".*?([0-9]{3,5})\\s*x\\s*([0-9]{3,5}).*").matcher(line);
+                if (m.matches()) {
+                    int w = Integer.parseInt(m.group(1));
+                    int h = Integer.parseInt(m.group(2));
+                    if (w > 0 && h > 0) { W = w; H = h; br.close(); pr.destroy(); return true; }
+                }
+            }
+            br.close(); pr.destroy();
+        } catch (Throwable t) { /* 下一个 */ }
+
+        // 方式 2: dumpsys display 里的 real WxH
+        try {
+            ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c",
+                    "dumpsys display 2>/dev/null | grep -m1 'real '");
+            pb.redirectErrorStream(true);
+            Process pr = pb.start();
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(pr.getInputStream(), StandardCharsets.UTF_8));
+            String line = br.readLine();
+            br.close(); pr.destroy();
+            if (line != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile(".*?real\\s+([0-9]{3,5})\\s*x\\s*([0-9]{3,5}).*").matcher(line);
+                if (m.matches()) {
+                    W = Integer.parseInt(m.group(1));
+                    H = Integer.parseInt(m.group(2));
+                    if (W > 0 && H > 0) return true;
+                }
+            }
+        } catch (Throwable t) { /* 兜底 */ }
+
+        return false;
+    }
+
+    static void initLayer() throws Exception {
+        Class<?> S = Class.forName("android.view.SurfaceControl");
+        Class<?> B = Class.forName("android.view.SurfaceControl$Builder");
+        Class<?> T = Class.forName("android.view.SurfaceControl$Transaction");
+        SCls = S; TCls = T;
+
+        if (!readScreenSize()) {
+            W = 1272; H = 2772;   // 本机实测兜底
+            p("⚠ 读不到屏幕尺寸，用兜底 " + W + "x" + H + "（可能需要手动改）");
+        } else {
+            p("screen size = " + W + "x" + H);
+        }
+
+        Constructor<?> bc = B.getDeclaredConstructor();
+        bc.setAccessible(true);
+        Object b = bc.newInstance();
+        // 图层名伪装：用随机 hex，避免 esp_overlay 这种可识别名字出现在
+        // dumpsys SurfaceFlinger --list 里（shell/app 都能查）
+        meth(B, "setName", String.class).invoke(b, randomLayerName());
+        meth(B, "setBufferSize", int.class, int.class).invoke(b, W, H);
+        meth(B, "setFormat", int.class).invoke(b, 1);   // RGBA_8888
+        sc = meth(B, "build").invoke(b);
+
+        // Transaction 方法一次性缓存
+        mSetLayer   = meth(T, "setLayer", S, int.class);
+        mSetPos     = meth(T, "setPosition", S, float.class, float.class);
+        mShow       = meth(T, "show", S);
+        mHide       = meth(T, "hide", S);
+        mApply      = meth(T, "apply");
+        try { mSetTrusted = meth(T, "setTrustedOverlay", S, boolean.class); } catch (Throwable t) { mSetTrusted = null; }
+
+        Constructor<?> tc = T.getDeclaredConstructor(); tc.setAccessible(true);
+        tx = tc.newInstance();
+        mSetLayer.invoke(tx, sc, Integer.MAX_VALUE);
+        if (mSetTrusted != null) mSetTrusted.invoke(tx, sc, true);
+        mSetPos.invoke(tx, sc, 0f, 0f);
+        mShow.invoke(tx, sc);
+        mApply.invoke(tx);
+
+        Constructor<Surface> sc2 = Surface.class.getDeclaredConstructor(S);
+        sc2.setAccessible(true);
+        surf = sc2.newInstance(sc);
+        p("layer ready " + W + "x" + H + " valid=" + surf.isValid());
+    }
+
+    /** 重建 layer（Surface 失效时用） */
+    static void rebuildLayer() {
+        try {
+            if (surf != null) { try { surf.release(); } catch (Throwable ignored) {} }
+            initLayer();
+            p("layer rebuilt");
+        } catch (Throwable t) {
+            p("rebuild FAILED: " + t);
+        }
+    }
+
+    // ---- 帧解析 ----
+    static class Target { float nx, ny, dist; int hp, mx, cd, oa; }
+    static class Self { float nx, ny, spd; int ang, vang; boolean has; }
+
+    static float pf(String s, float d) {
+        if (s == null || s.isEmpty()) return d;
+        try { return Float.parseFloat(s); } catch (Exception e) { return d; }
+    }
+    static int pi(String s, int d) {
+        if (s == null || s.isEmpty()) return d;
+        try { return Integer.parseInt(s); } catch (Exception e) { return d; }
+    }
+
+    static void hideLayer() {
+        try {
+            Constructor<?> tc = TCls.getDeclaredConstructor(); tc.setAccessible(true);
+            Object t = tc.newInstance();
+            mHide.invoke(t, sc);
+            mApply.invoke(t);
+        } catch (Throwable ignored) {}
+    }
+
+    static void draw(List<Target> us, Self self) {
+        if (surf == null || !surf.isValid()) return;
+        android.graphics.Canvas c = null;
+        try {
+            c = surf.lockCanvas(null);
+            if (c == null) return;
+
+            // B3: 用 CLEAR 模式清屏，否则上一帧残影不消失
+            android.graphics.Paint clear = new android.graphics.Paint();
+            clear.setXfermode(new android.graphics.PorterDuffXfermode(
+                    android.graphics.PorterDuff.Mode.CLEAR));
+            c.drawPaint(clear);
+
+            android.graphics.Paint line = new android.graphics.Paint();
+            line.setAntiAlias(true);
+            line.setStrokeWidth(6f);
+            line.setColor(0xFFFF3030);
+
+            android.graphics.Paint dot = new android.graphics.Paint();
+            dot.setAntiAlias(true);
+            dot.setColor(0xFFFFFFFF);
+
+            float sx = self.nx * W, sy = self.ny * H;
+            for (Target u : us) {
+                if (u.nx < 0f || u.nx > 1f || u.ny < 0f || u.ny > 1f) continue;
+                float ex = u.nx * W, ey = u.ny * H;
+                c.drawLine(sx, sy, ex, ey, line);
+                c.drawCircle(ex, ey, 8f, dot);
+            }
+        } catch (Throwable t) {
+            // 单帧失败不致命
+        } finally {
+            // B4: 无论画失败还是成功，必须 unlock，否则 Surface 永久锁死
+            if (c != null) {
+                try { surf.unlockCanvasAndPost(c); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        p("start sdk=" + android.os.Build.VERSION.SDK_INT + " domain=" + readCtx());
+        try { initLayer(); } catch (Throwable t) { p("initLayer FATAL: " + t); return; }
+
+        DatagramSocket sock;
+        try {
+            sock = new DatagramSocket(null);
+            sock.setReuseAddress(true);
+            sock.bind(new InetSocketAddress("127.0.0.1", PORT));
+            sock.setSoTimeout(5000);   // 5 秒无包就检查 layer 存活
+            p("listening 127.0.0.1:" + PORT);
+        } catch (Throwable t) { p("bind FATAL: " + t); return; }
+
+        byte[] buf = new byte[4096];
+        List<Target> targets = new ArrayList<>();
+        Self self = new Self();
+        boolean inFrame = false;
+        int frames = 0, draws = 0;
+        long lastDraw = 0;
+
+        while (true) {
+            try {
+                DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                sock.receive(pkt);
+
+                int len = pkt.getLength();
+                if (len <= 0 || len > buf.length) continue;   // B6
+                String msg = new String(pkt.getData(), pkt.getOffset(), len, StandardCharsets.UTF_8);
+
+                for (String raw : msg.split("\n")) {
+                    String line = raw.trim();
+                    if (line.isEmpty()) continue;
+
+                    if (line.equals("FRAME")) {
+                        inFrame = true; targets.clear(); self.has = false; continue;
+                    }
+                    if (line.equals("END")) {
+                        if (inFrame) {
+                            frames++;
+                            long now = System.currentTimeMillis();
+                            // B5: 限速
+                            if (self.has && !targets.isEmpty() && (now - lastDraw) >= MIN_FRAME_MS) {
+                                draw(targets, self);
+                                lastDraw = now;
+                                draws++;
+                            }
+                            if (frames % 300 == 0) {
+                                p("frames=" + frames + " draws=" + draws);
+                                // B7: 校验 layer
+                                if (surf == null || !surf.isValid()) rebuildLayer();
+                            }
+                            // 前 10 帧立即打印，方便验证链路
+                            if (frames <= 10) {
+                                p("frame#" + frames + " targets=" + targets.size()
+                                  + " self=" + (self.has ? "yes" : "no") + " -> draw");
+                            }
+                        }
+                        inFrame = false; continue;
+                    }
+                    if (!inFrame) continue;
+
+                    if (line.startsWith("U ")) {
+                        if (targets.size() >= MAX_TARGETS) continue;
+                        String[] f = line.split("\\s+");
+                        if (f.length >= 8) {
+                            Target t = new Target();
+                            t.nx = pf(f[1], 0f); t.ny = pf(f[2], 0f);
+                            t.hp = pi(f[3], -1); t.mx = pi(f[4], -1);
+                            t.cd = pi(f[6], -1); t.dist = pf(f[7], 0f);
+                            t.oa = f.length >= 9 ? pi(f[8], -999) : -999;
+                            targets.add(t);
+                        }
+                    } else if (line.startsWith("A ")) {
+                        String[] f = line.split("\\s+");
+                        if (f.length >= 6) {
+                            self.nx = pf(f[1], 0.5f); self.ny = pf(f[2], 0.85f);
+                            self.ang = pi(f[3], 0); self.vang = pi(f[4], -999);
+                            self.spd = pf(f[5], 0f);
+                            self.has = true;
+                        }
+                    }
+                }
+            } catch (java.net.SocketTimeoutException ste) {
+                // 无帧超时：验证 layer，没目标就隐藏
+                if (surf == null || !surf.isValid()) rebuildLayer();
+                if (targets.isEmpty()) hideLayer();
+            } catch (Throwable t) {
+                // 单次错误不致命
+            }
+        }
+    }
+
+    static String readCtx() {
+        try {
+            byte[] b = java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get("/proc/self/attr/current"));
+            return new String(b, StandardCharsets.UTF_8).trim();
+        } catch (Throwable t) { return "?"; }
+    }
+}
