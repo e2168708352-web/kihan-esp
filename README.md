@@ -66,21 +66,52 @@ docs/                 协议、偏移表、部署、加固、模块方案、旧�
 
 ## 快速开始
 
+> [!WARNING]
+> **开箱不能直接用。** `espd.conf` 里的 `pkg=` 是占位值 `com.corlos17.game`，
+> `fov/near/far` 也未在真机校准。不填真实包名，daemon 会一直打印「未运行」。
+> **请先完成 [docs/CORLOS17.md](docs/CORLOS17.md) 的校准流程**（确定包名 → `tools/probe-corlos17.sh` 探测类名 → 回填 conf）。
+
+### 第一步：构建
+
 ```powershell
-# 1. 编译 espd（本地 NDK，零下载）
+# espd 守护进程（本地 NDK，零下载）
 $env:ANDROID_HOME='D:\iOS_Dev_Workspace\SDKs\android-sdk'
 powershell -ExecutionPolicy Bypass -File tools\espd\build.ps1
 
-# 2. 打包模块（自动把 espd-arm64 放进 bin/）
-powershell -ExecutionPolicy Bypass -File module\build-module.ps1
-#   → dist\esp_local-module.zip  (~2.8MB)
+# 悬浮窗（无 APK；输出 scoverlay\dist\scoverlay.dex）
+powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1
 
-# 3. 刷入模块
-adb push dist\esp_local-module.zip /data/local/tmp/
-adb shell 'su -c "ksud module install /data/local/tmp/esp_local-module.zip"'
+# 可选：打包刷机模块
+powershell -ExecutionPolicy Bypass -File module\build-module.ps1
+#   → dist\esp_local-module.zip
 ```
 
-刷入后 espd 即开始工作，开游戏即在 33ms 内发现 pid 并画线（首次 il2cpp 类扫描约 1s）。
+### 第二步：真机校准（必做）
+
+```sh
+# 1) 装上目标游戏后，确认真实包名
+adb shell pm list packages | grep -i <关键词>
+
+# 2) 探测类名/字段名（进对局后再跑）
+su -c "sh -c '/data/local/tmp/espd-arm64 scan PVPStatis KH'"
+
+# 3) 把 pkg / 类名 / fov / near / far / screen_w / screen_h 填进 espd.conf
+```
+
+### 第三步：启动
+
+```powershell
+adb push tools\espd\dist\espd-arm64   /data/local/tmp/
+adb push scoverlay\dist\scoverlay.dex /data/local/tmp/
+adb push module\bin\espd.conf         /data/local/tmp/
+```
+
+```sh
+# Termux（临时 root）
+sh ~/espd-all.sh
+```
+
+校准正确后，开游戏即在 33ms 内发现 pid 并画线（首次 il2cpp 类扫描约 1s）。
 
 **「开机自启」取决于 root 类型**，两种情形差别很大：
 

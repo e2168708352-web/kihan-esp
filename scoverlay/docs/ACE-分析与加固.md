@@ -291,7 +291,22 @@ dumpsys SurfaceFlinger --list | grep -ci esp  →  0
 
 **结论：假设服务端对缺失报告也会判，不做报告层面的对抗。**
 
-### 6.3 `/proc/modules`
+### 6.3 图层 z 序异常（ScOverlay 引入，可控）
+
+ScOverlay 用 `Transaction.setLayer(sc, Integer.MAX_VALUE)` 把图层压到最上层。
+
+**这是当前方案唯一的非常规特征**：正常应用不会用 `Integer.MAX_VALUE` 做 z 序，
+系统设置、弹窗一般用有限层级。如果 ACE 或系统侧枚举图层 z 值并做异常判定，这一项会突出。
+
+能做的：
+
+- 改成「比游戏窗口高一级」的有限值，而非理论最大值（需要读取游戏窗口当前 z）
+- 但 `app_process` 拿不到 `WindowManager.LayoutParams` 的层级调度权，只能靠 Transaction 硬设
+
+**当前判断：风险等级中低**。ACE 的公开文档里没有发现图层 z 值检测；
+但这是「不自然」的痕迹，不属于「正常应用行为」，因此不列入 P1 已加固项。
+
+### 6.4 `/proc/modules`
 
 临时 root（late-load）的必然产物，无法消除：
 

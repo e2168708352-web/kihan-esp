@@ -40,27 +40,20 @@
 ## 3. 官方构建校验信息
 
 > **当前方案不依赖 APK**。悬浮窗由 `scoverlay.dex` + `app_process` + `SurfaceControl` 创建（无包名 / 无签名 / 无权限声明）。
-> `v2.0.0` Release 中曾附带的 `esp.apk` 属于**旧 APK 悬浮窗方案**（`com.sys.deskhelper`）的历史基线，仅供比对旧版本，**不再是当前部署所需产物**。
 
-### 当前方案产物（无 APK）
+### 当前方案产物
 
-| 产物 | 说明 | 构建脚本 |
-|---|---|---|
-| `espd-arm64` | root 常驻守护进程，只读内存 + 投影 | `tools/espd/build.ps1` |
-| `scoverlay.dex` | SurfaceControl 悬浮窗，`app_process` 载入 | `scoverlay/build.ps1` |
-| 模块 zip | 可选，刷机用 | `module/build-module.ps1` |
+| 产物 | 说明 | 构建脚本 | 校验 |
+|---|---|---|---|
+| `espd-arm64` | root 常驻守护进程，只读内存 + 投影 | `tools/espd/build.ps1` | 构建后打印 SHA256 |
+| `scoverlay.dex` | SurfaceControl 悬浮窗，`app_process` 载入 | `scoverlay/build.ps1` | 构建后打印 SHA256 |
+| 模块 zip | 可选，刷机用 | `module/build-module.ps1` | — |
 
-### 历史基线（v2.0.0 Release，旧 APK 方案，非当前所需）
+### 旧方案说明
 
-| 项 | 值 |
-|---|---|
-| 发布 tag | `v2.0.0` |
-| 构建源 commit | `a2d20f6c2c4aaa0eaeea5b8afb670a37633df32d`（2026-11-26） |
-| `espd-arm64` SHA256 | `202F6D59DD1C274E60C2516A11916F8343F17B151F5E759BCC84018D58EECB33` |
-| `esp.apk` SHA256（旧方案） | `E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB` |
-| 旧 APK 签名证书 DN | `CN=Android Debug, O=Android, C=US` |
-| 旧 APK 签名证书 SHA-256 指纹 | `3AB6D3276D2B1EDFFCB8213C295BE0BD7BA283C52C1DCBABC2531CE60D1F7E5E` |
-| 构建环境 | NDK 28.2 / clang 19；apktool 3.x；Android build-tools 34.0.0；JDK 17+ |
+`v2.0.0` Release 曾附带 `esp.apk`（`com.sys.deskhelper`，debug 签名），那是**旧 APK 悬浮窗方案**的历史产物。
+该方案已归档至 `legacy/overlay/`，**当前部署完全不需要它**，此处不再登记其哈希与签名指纹——
+如确需核对旧版本，请直接看 `v2.0.0` 那个 Release 页面的附件说明。
 
 ### 每个 Release 必须包含
 
