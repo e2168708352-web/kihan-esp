@@ -1,5 +1,8 @@
 # 暴露面分析（v2 · 进程外只读）
 
+> [!NOTE]
+> 本文第四节「残留 1：悬浮窗」针对**旧 APK 方案**（`com.sys.deskhelper`）。该短板已由 [`scoverlay/`](../scoverlay/README.md)（SurfaceControl 无 APK 悬浮窗）解决，评分 3→9。最新分析见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)。
+
 v2 的核心不是「藏得更好」，而是**游戏进程里根本没有可查的东西**。旧架构（gadget 注入）的暴露面见 [LEGACY-gadget.md](LEGACY-gadget.md)。
 
 > 逐项打分与量化评估见 [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md)（客户端 8.0/10，算上服务端 6.5/10）。

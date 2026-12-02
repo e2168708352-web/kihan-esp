@@ -11,6 +11,7 @@
 
 > **本仓库是 kihan-esp 针对 corlos17 的适配版。**
 > 所有硬编码的游戏包名（`com.tencent.KiHan`）已改为从 `espd.conf` 读取，默认占位 `com.corlos17.game`。
+> **当前方案不依赖 APK**：悬浮窗由 `scoverlay.dex` + `app_process` + `SurfaceControl` 直接创建，无包名、无签名、无权限声明（旧 `com.sys.deskhelper` APK 方案已归档）。
 > **首次使用必须真机校准**：见 [docs/CORLOS17.md](docs/CORLOS17.md)（确定包名 → 跑 `tools/probe-corlos17.sh` 探测类 → 填 conf）。
 
 原版说明（机制相同）：火影忍者手游（Unity + il2cpp）的**进程外只读** ESP 实现：root 守护进程 `espd` 站在游戏外面用 `process_vm_readv` 读内存、投影，通过 UDP 把坐标发给悬浮窗画。**游戏进程零注入、零线程、零外来 so、零文件写入**——不需要 Zygisk / ZygiskFrida / Frida gadget，不需要重启 zygote，不需要重启手机。
@@ -31,7 +32,7 @@
 
 悬浮窗侧不渲染血量：UDP 的 `U` 行照发 hp/mx 字段（填 -1），View 不画。
 
-## 架构（v2 · 进程外只读）
+## 架构（v2 · 进程外只读 · 无 APK）
 
 ```
 [com.tencent.KiHan]        完全干净：无外来 so、无外来线程、无外来文件
@@ -42,19 +43,22 @@
         ├─ 算屏幕：相机 Transform → 自建视图矩阵 → 投影（buildView/project）
         └─ 发 UDP 127.0.0.1:29000（帧格式一字不改）
         ↓
-[com.sys.deskhelper]       悬浮窗，绘制代码零改动（仅对局期间由 desk-watch 拉起）
+[ScOverlay]              app_process + SurfaceControl 画线：无 APK、无包名、无签名、无权限声明
+                         （跑在 u:r:ksu:s0，图层名 SurfaceView[随机hex]，搜 esp 命中 0）
 ```
 
-启动链路：`service.d/97_espd.sh → espd-supervisor.sh → espd daemon`。无 post-fs-data、无 zygote 重启、无 pkill qsguard、无 mount、无 reboot。
+一键启动：`sh ~/espd-all.sh`（Termux，临时 root 专用）。无 post-fs-data、无 zygote 重启、无 pkill qsguard、无 mount、无 reboot。
+**当前方案不依赖任何 APK**：不需要安装 `com.sys.deskhelper`，悬浮窗由 `scoverlay.dex` 通过 `app_process` 直接创建。
 
-> 旧架构（Frida gadget 注入）已归档到 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)，不再维护。
+> 旧架构已归档、不再维护：Frida gadget 注入见 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)；APK 悬浮窗（`com.sys.deskhelper`）仅作为历史基线保留在 `overlay/`。当前部署脚本会主动停掉残留的旧 APK 悬浮窗。
 
 ## 目录
 
 ```
+scoverlay/             ★ 当前方案：SurfaceControl 悬浮窗源码 / 脚本 / ACE 分析（无 APK）
 esp/                  参考实现 esp.js（旧脚本，保留作逻辑参考/未来 qjs 复用）
 module/               刷机模块：module.prop、service.d 启动器、bin/espd 二进制+脚本、build 脚本
-overlay/              悬浮窗 APK 源码（smali）+ 构建脚本 + 预编译 APK
+overlay/              【历史】旧 APK 悬浮窗源码（smali）+ 构建脚本，非当前方案
 tools/espd/           espd 源码（vm / scan / project / udp / main）+ NDK 构建脚本
 tools/                其他历史工具（部署/热更新/gadget 拉取/实验性注入器，legacy）
 docs/                 协议、偏移表、部署、加固、模块方案、旧架构归档
@@ -91,7 +95,7 @@ adb shell 'su -c "ksud module install /data/local/tmp/esp_local-module.zip"'
 
 ```sh
 su -c "sh -c '/data/adb/modules/esp_local/bin/espd-arm64 selftest'"
-su -c "sh -c '/data/adb/modules/esp_local/bin/espd-arm64 probe --pkg com.sys.deskhelper'"
+su -c "sh -c '/data/adb/modules/esp_local/bin/espd-arm64 probe --pkg com.corlos17.game'"
 su -c "cat /data/local/tmp/.esp/status.json"
 su -c "tail -20 /data/local/tmp/.esp/espd.log"
 ```

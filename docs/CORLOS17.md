@@ -1,5 +1,9 @@
 # corlos17 适配指南（kihan-esp → corlos17）
 
+> [!NOTE]
+> 本文提到的「悬浮窗 APK（esp.apk / Setup.smali）」属**旧方案**。当前方案已改用 [`scoverlay/`](../scoverlay/README.md)（无 APK），
+> 悬浮窗侧不再有 `Setup.smali` 包名硬编码问题；只需按本文确定游戏包名并填入 `espd.conf` 的 `pkg=` 即可。
+
 本仓库是 `kihan-esp`（火影 `com.tencent.KiHan`）的 **corlos17 适配版**。
 架构不变：**进程外只读** ESP，root 守护 `espd` 用 `process_vm_readv` 读内存、
 按 il2cpp 类名/字段名运行时自解析（不硬编码偏移）、UDP 发悬浮窗画。

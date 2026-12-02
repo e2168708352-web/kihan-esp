@@ -37,29 +37,37 @@
 
 ---
 
-## 3. 官方构建校验信息（当前基线）
+## 3. 官方构建校验信息
 
-> 以下为**官方 Release** 对应的构建基线，供比对使用。自 v2.0.0 起，预编译二进制不再提交到主分支，只作为 Release 附件发布。
+> **当前方案不依赖 APK**。悬浮窗由 `scoverlay.dex` + `app_process` + `SurfaceControl` 创建（无包名 / 无签名 / 无权限声明）。
+> `v2.0.0` Release 中曾附带的 `esp.apk` 属于**旧 APK 悬浮窗方案**（`com.sys.deskhelper`）的历史基线，仅供比对旧版本，**不再是当前部署所需产物**。
+
+### 当前方案产物（无 APK）
+
+| 产物 | 说明 | 构建脚本 |
+|---|---|---|
+| `espd-arm64` | root 常驻守护进程，只读内存 + 投影 | `tools/espd/build.ps1` |
+| `scoverlay.dex` | SurfaceControl 悬浮窗，`app_process` 载入 | `scoverlay/README.md`（javac + d8） |
+| 模块 zip | 可选，刷机用 | `module/build-module.ps1` |
+
+### 历史基线（v2.0.0 Release，旧 APK 方案，非当前所需）
 
 | 项 | 值 |
 |---|---|
 | 发布 tag | `v2.0.0` |
-| 构建源 commit | `a2d20f6c2c4aaa0eaeea5b8afb670a37633df32d`（2026-11-26；此后源码未变，仅文档与分发方式调整） |
+| 构建源 commit | `a2d20f6c2c4aaa0eaeea5b8afb670a37633df32d`（2026-11-26） |
 | `espd-arm64` SHA256 | `202F6D59DD1C274E60C2516A11916F8343F17B151F5E759BCC84018D58EECB33` |
-| `esp.apk` SHA256 | `E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB` |
-| APK 签名证书 DN | `CN=Android Debug, O=Android, C=US` |
-| APK 签名证书 SHA-256 指纹 | `3AB6D3276D2B1EDFFCB8213C295BE0BD7BA283C52C1DCBABC2531CE60D1F7E5E` |
+| `esp.apk` SHA256（旧方案） | `E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB` |
+| 旧 APK 签名证书 DN | `CN=Android Debug, O=Android, C=US` |
+| 旧 APK 签名证书 SHA-256 指纹 | `3AB6D3276D2B1EDFFCB8213C295BE0BD7BA283C52C1DCBABC2531CE60D1F7E5E` |
 | 构建环境 | NDK 28.2 / clang 19；apktool 3.x；Android build-tools 34.0.0；JDK 17+ |
 
 ### 每个 Release 必须包含
 
-1. APK / 二进制的 **SHA256**
-2. **签名证书指纹**（APK）或签名说明（二进制）
-3. 对应的 **commit hash**
-4. **构建环境**（NDK / Gradle / build-tools 版本）
-5. 可复现构建脚本入口（仓库内 `tools/espd/build.ps1`、`overlay/build.ps1`、`module/build-module.ps1`）
-
-> **状态**：自 v2.0.0 起，预编译二进制已从主分支移除，仅作为 Release 附件发布。上表指纹对应 `v2.0.0` Release 附件。
+1. 二进制 / dex 的 **SHA256**（`espd-arm64`、`scoverlay.dex`）
+2. 对应的 **commit hash**
+3. **构建环境**（NDK / JDK / build-tools 版本）
+4. 可复现构建脚本入口（`tools/espd/build.ps1`、`scoverlay/README.md`、`module/build-module.ps1`）
 
 ---
 
@@ -68,18 +76,20 @@
 主分支**只保留源码与可复现构建脚本**，不放预编译二进制。
 
 - 预编译产物：仅从 [Releases](https://github.com/e2168708352-web/kihan-esp/releases) 获取
+- **当前方案**：`espd-arm64` + `scoverlay.dex`（无 APK，无签名）
 - `module/bin/espd-arm64`、`overlay/dist/esp.apk` 已加入 `.gitignore`，不再跟踪
-- 历史 commit（`a2d20f6` 及之前）中仍含这些二进制，属历史快照，不代表当前官方分发
+- `overlay/` 目录及 `esp.apk` 属**历史 APK 方案**（已归档），仅作参考，当前部署不使用
 
 构建脚本：
 
-| 产物 | 脚本 |
-|---|---|
-| `espd` 守护进程 | `tools/espd/build.ps1` |
-| 悬浮窗 APK | `overlay/build.ps1` |
-| 模块 zip | `module/build-module.ps1` |
+| 产物 | 脚本 | 状态 |
+|---|---|---|
+| `espd` 守护进程 | `tools/espd/build.ps1` | 当前 |
+| `scoverlay.dex` 悬浮窗 | `scoverlay/README.md` | 当前（无 APK） |
+| 模块 zip | `module/build-module.ps1` | 可选 |
+| 悬浮窗 APK | `overlay/build.ps1` | 【历史】已归档，非当前方案 |
 
-> 悬浮窗 APK 的构建需要基线 APK（含 androidx 依赖）。从 Releases 下载 `esp.apk` 放到 `overlay/dist/esp.apk` 即可作为基线。
+> 当前方案无需 APK。旧 APK 方案（`overlay/`）的构建需要基线 APK（含 androidx 依赖），仅作历史参考；从 Releases 下载旧 `esp.apk` 放到 `overlay/dist/esp.apk` 才可作为旧方案基线。
 
 ---
 

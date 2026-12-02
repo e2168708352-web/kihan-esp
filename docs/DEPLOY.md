@@ -1,5 +1,9 @@
 # 部署（v2 · 进程外只读）
 
+> [!NOTE]
+> 当前推荐方案是 [`scoverlay/`](../scoverlay/README.md)（无 APK，app_process + SurfaceControl），一键 `sh ~/espd-all.sh`。
+> 本文档描述的是「刷机模块 + espd」的历史部署路线（含旧 APK 悬浮窗），仅作参考；`probe --pkg com.sys.deskhelper` 一类命令针对旧方案，当前方案请探游戏包名（见 `espd.conf` 的 `pkg=`）。
+
 新架构只有一条部署路线：模块 + espd 守护。**不需要 Zygisk / ZygiskFrida / gadget，不需要重启 zygote，不需要重启手机之外的任何手工操作**。旧三路线（模块/手动/frida-server）见 [LEGACY-gadget.md](LEGACY-gadget.md)。
 
 ## 一、构建

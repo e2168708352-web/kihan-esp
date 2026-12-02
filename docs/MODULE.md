@@ -1,5 +1,9 @@
 # 模块方案（v2 · 进程外只读）
 
+> [!NOTE]
+> 本文档描述「刷机模块」方案，其中悬浮窗为旧 APK（`com.sys.deskhelper`），属历史路线。
+> 当前推荐方案见 [`scoverlay/`](../scoverlay/README.md)——**无 APK**，悬浮窗由 `scoverlay.dex` + `app_process` 创建。
+
 从「对抗 secureguard 的战争机器」退化成「一个开机启动器 + 一个只读进程」。
 
 ## 为什么换架构

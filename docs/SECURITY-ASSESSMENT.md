@@ -1,5 +1,9 @@
 # 对抗反作弊（ACE）安全性评估
 
+> [!NOTE]
+> 本文写于 2026-11（Android 16 旧环境），其中「悬浮窗 `com.sys.deskhelper` 仍命中」是**旧 APK 方案**的结论。
+> 当前方案已用 [`scoverlay/`](../scoverlay/README.md)（SurfaceControl，无 APK）解决该短板（评分 3→9），最新分析见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)。
+
 本文对当前 v2 方案（进程外只读）在腾讯 ACE 反作弊环境下的隐蔽性做量化评估，并与旧方案（Frida gadget 注入）对比。所有结论基于本机实测数据，不基于推测。
 
 - 评估日期：2026-11
