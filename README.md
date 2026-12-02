@@ -151,6 +151,8 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 - [SECURITY.md](SECURITY.md) — 唯一官方分发入口、构建校验、非官方渠道声明、访问范围
 - [docs/REPORT-DRAFTS.md](docs/REPORT-DRAFTS.md) — 巡查记录与举报草稿（内部）
 - [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md) — 旧注入架构归档（已弃用）
+- [docs/research/](docs/research/) — 外部公开研究材料索引（ACE/anogs/同类游戏对照）
+- [scoverlay/docs/ACE-分析与加固.md](scoverlay/docs/ACE-分析与加固.md) — 本项目对 ACE 四条铁证的分析（最新）
 
 ## 已知限制
 
