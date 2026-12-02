@@ -1,9 +1,9 @@
 > [!IMPORTANT]
-> **个人学习 / 研究用途声明**
+> **开源与分发声明**
 >
-> 本项目仅限个人学习与研究，**禁止商业盈利、付费分发、捆绑销售**，禁止用于恶意软件、窃密、破坏或冒名官方分发。
+> 本项目以 [MIT 许可证](LICENSE) 完全开源，允许自由使用、修改、分发与商用。
 >
-> **唯一官方分发入口**是本仓库的 [GitHub Releases 页面](https://github.com/e2168708352-web/kihan-esp/releases)。任何非 Releases 页面（QQ 群 / 网盘 / 第三方站点 / 收费群）提供的安装包均**非官方**，作者不担保，风险自负。
+> **唯一官方分发入口**是本仓库的 [GitHub Releases 页面](https://github.com/e2168708352-web/kihan-esp/releases)。任何以「官方 / 作者授权 / 官方打包」名义在非 Releases 渠道（QQ 群 / 网盘 / 第三方站点 / 收费群）提供的安装包均属冒名，作者不担保，风险自负。
 >
 > 官方**不会**索要账号密码、要求关闭安全软件，也不会通过 QQ 群 / 网盘直发安装包。详见 [SECURITY.md](SECURITY.md)。
 
@@ -158,8 +158,6 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 
 ## License
 
-[个人学习与研究专用许可协议 v1.0](LICENSE)（Personal Study & Research License，非 OSI 开源许可）
+[MIT License](LICENSE) — 标准 OSI 开源许可，允许自由使用、修改、分发与商用。
 
-仅限个人学习与研究；**禁止商业盈利、付费分发、捆绑销售、恶意用途与冒名官方分发**。构建产物仅通过 GitHub Releases 官方发布。
-
-仅供在自有设备上研究 Unity/il2cpp 运行时反射、进程内存读取与图形投影。使用后果自负。
+官方构建产物仅通过 GitHub Releases 发布；任何以「官方 / 作者授权」名义的其他渠道分发均属冒名。仅供在自有设备上研究 Unity/il2cpp 运行时反射、进程内存读取与图形投影，使用后果自负。
