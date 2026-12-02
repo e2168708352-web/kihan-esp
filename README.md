@@ -156,6 +156,20 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 - 投影不用 `worldToCameraMatrix_Injected`（这套渲染管线下返回近似单位矩阵的假值），改用相机 Transform 自建视图矩阵。
 - 这是持续对抗，客户端零痕迹不等于零风险；服务端行为模型永远存在。加固思路见 [docs/HARDENING.md](docs/HARDENING.md)。
 
+## 开发者 / 联系
+
+| 项 | 信息 |
+|---|---|
+| 开发者 | **kami反** |
+| 项目维护 | e2168708352-web（GitHub） |
+| Telegram | [@BS029632](https://t.me/BS029632) |
+
+官方 Telegram 二维码：
+
+![官方 Telegram 二维码](assets/telegram-qr.png)
+
+> 仅以上 TG 账号为官方联系方式。任何以「官方 / 作者」名义索要账号密码、要求关闭安全软件、或通过其他渠道收费分发的，均非官方。
+
 ## License
 
 [MIT License](LICENSE) — 标准 OSI 开源许可，允许自由使用、修改、分发与商用。

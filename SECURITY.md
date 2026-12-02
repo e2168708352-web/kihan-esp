@@ -19,6 +19,10 @@
 
 - Releases：<https://github.com/e2168708352-web/kihan-esp/releases>
 - 仓库：<https://github.com/e2168708352-web/kihan-esp>
+- 开发者：**kami反**
+- 官方 Telegram：[@BS029632](https://t.me/BS029632)（二维码见仓库 `assets/telegram-qr.png` 与 README）
+
+> 官方核对：只有上述 GitHub 仓库 / Releases 与 TG 账号 `@BS029632` 为官方。任何其他联系方式均非官方。
 
 **任何非上述 Releases 页面的安装包均非官方**，作者不担保其完整性、安全性或用途，下载与使用风险自负。
 
