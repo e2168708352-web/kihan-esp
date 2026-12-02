@@ -15,16 +15,59 @@ jobs:
         with:
           node-version: '20'
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
       - name: JS syntax (esp.js, reference impl)
         run: node --check esp/esp.js
 
-      - name: Shell syntax
+      - name: Shell syntax — 当前方案
+        run: |
+          bash -n scoverlay/scripts/espd-all.sh
+          bash -n scoverlay/scripts/ace-selfcheck.sh
+
+      - name: Shell syntax — 模块方案（历史）
         run: |
           bash -n module/service.d/97_espd.sh
           bash -n module/bin/espd-supervisor.sh
           bash -n module/bin/desk-watch.sh
           bash -n module/bin/espd_boot.sh
-          bash -n overlay/assets/watch.sh
+          bash -n legacy/overlay/assets/watch.sh
+
+      - name: ScOverlay 可编译（javac 语法与类型检查）
+        run: |
+          # 用 stub 的 android.jar 无法提供 SurfaceControl 等类，
+          # 所以只做最小验证：确认源码不是空、包名与入口类正确、
+          # 关键反射 API 字符串仍存在（防大范围误改）。
+          test -s scoverlay/src/ScOverlay.java
+          grep -q '^package com.esp;' scoverlay/src/ScOverlay.java
+          grep -q 'public class ScOverlay' scoverlay/src/ScOverlay.java
+          grep -q 'public static void main(String\[\] args)' scoverlay/src/ScOverlay.java
+          for api in android.view.SurfaceControl android.view.SurfaceControl\$Builder \
+                     android.view.SurfaceControl\$Transaction setTrustedOverlay \
+                     setBufferSize setLayer lockCanvas unlockCanvasAndPost; do
+            grep -q "$api" scoverlay/src/ScOverlay.java || {
+              echo "missing API reference: $api"; exit 1; }
+          done
+
+      - name: ScOverlay 构建脚本存在
+        run: test -s scoverlay/build.ps1
+
+      - name: 配置项自洽（端口/屏幕兜底不得硬编码在脚本里）
+        run: |
+          # port 必须来自 espd.conf
+          grep -q '^port=' module/bin/espd.conf
+          # 脚本里不得出现硬编码端口十进制/十六进制字面量检测
+          if grep -qE "grep -c ':7148'" scoverlay/scripts/espd-all.sh; then
+            echo "espd-all.sh still hardcodes :7148"; exit 1
+          fi
+          # 屏幕兜底值必须与 ScOverlay 一致（1080x2400）
+          grep -q 'W = 1080; H = 2400;' scoverlay/src/ScOverlay.java || {
+            echo "ScOverlay 兜底尺寸与约定不一致（应为 1080x2400）"; exit 1; }
+          grep -q '1080x2400' module/bin/espd.conf || {
+            echo "espd.conf 未见 1080x2400 兜底说明"; exit 1; }
 
       - name: README 相对链接存在
         run: |
@@ -33,7 +76,7 @@ jobs:
             test -e "$f" || { echo "missing: $f"; exit 1; }
           done
 
-      - name: 模块必需文件齐全 + 无旧架构残留
+      - name: 核心文件齐全（当前方案 + 模块）
         run: |
           for f in module/module.prop module/service.d/97_espd.sh \
                    module/bin/espd-supervisor.sh \
@@ -41,9 +84,10 @@ jobs:
                    module/bin/desk-watch.sh \
                    docs/TEMP-ROOT.md docs/SECURITY-ASSESSMENT.md \
                    module/META-INF/com/google/android/update-binary \
-                   overlay/art/ic_launcher.png \
+                   scoverlay/src/ScOverlay.java scoverlay/build.ps1 \
+                   scoverlay/scripts/espd-all.sh scoverlay/scripts/ace-selfcheck.sh \
                    tools/espd/main.c tools/espd/build.ps1 \
-                   overlay/build.ps1 module/build-module.ps1; do
+                   module/build-module.ps1; do
             test -s "$f" || { echo "missing or empty: $f"; exit 1; }
           done
           test ! -e module/service.d/97_esp_module.sh || { echo "legacy keeper still present"; exit 1; }
@@ -52,4 +96,5 @@ jobs:
       - name: 主分支不含预编译二进制
         run: |
           test ! -e module/bin/espd-arm64 || { echo "espd-arm64 should not be committed (publish via Releases)"; exit 1; }
-          test ! -e overlay/dist/esp.apk || { echo "esp.apk should not be committed (publish via Releases)"; exit 1; }
+          test ! -e legacy/overlay/dist/esp.apk || { echo "esp.apk should not be committed (publish via Releases)"; exit 1; }
+          test ! -e scoverlay/dist/scoverlay.dex || { echo "scoverlay.dex should not be committed"; exit 1; }

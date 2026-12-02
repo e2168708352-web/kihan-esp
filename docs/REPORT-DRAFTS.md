@@ -15,7 +15,7 @@
 | 资产 | SHA256 | 说明 |
 |---|---|---|
 | `module/bin/espd-arm64` | `202F6D59DD1C274E60C2516A11916F8343F17B151F5E759BCC84018D58EECB33` | 仓库内预编译守护进程（39,712 B，当前源码重编） |
-| `overlay/dist/esp.apk` | `E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB` | 悬浮窗 APK（debug 签名） |
+| `legacy/overlay/dist/esp.apk` | `E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB` | 悬浮窗 APK（debug 签名） |
 
 - APK SHA256：`E61BE0464501E54BD9A64302215A061341618329605C0982B26CA4B2B6DBDBAB`
 - 签名证书 DN：`CN=Android Debug, O=Android, C=US`（**debug 签名，非官方 release key**）
@@ -169,7 +169,7 @@ Regards,
 | # | 决策项 | 状态 | 结果 |
 |---|---|---|---|
 | 1 | 许可证类型 | ✅ 已执行（2026-12-02） | 统一为 [MIT 许可证](../../LICENSE)（标准 OSI 开源许可，完全开源，允许自由商用）。此前短暂使用过的「个人学习与研究专用许可协议 v1.0」已废弃。 |
-| 2 | 预编译二进制在主分支 | ✅ 已执行（2026-11-26） | `module/bin/espd-arm64`、`overlay/dist/esp.apk` 取消跟踪并加入 `.gitignore`，仅随 Release 发布 |
+| 2 | 预编译二进制在主分支 | ✅ 已执行（2026-11-26） | `module/bin/espd-arm64`、`legacy/overlay/dist/esp.apk` 取消跟踪并加入 `.gitignore`，仅随 Release 发布 |
 | 3 | 首个官方 Release | ✅ 已执行（2026-11-26） | 发布 `v2.0.0`，含 SHA256 / 签名指纹 / 构建 commit / 构建环境 |
 | 4 | 带鉴权的 Web search 端点 | ⏳ 待人类 | 未配置，巡查目前靠人工浏览器 |
 | 5 | 停止维护公告 | ⏳ 未触发 | 未收到"停止维护"指令 |

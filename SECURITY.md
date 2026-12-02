@@ -47,7 +47,7 @@
 | 产物 | 说明 | 构建脚本 |
 |---|---|---|
 | `espd-arm64` | root 常驻守护进程，只读内存 + 投影 | `tools/espd/build.ps1` |
-| `scoverlay.dex` | SurfaceControl 悬浮窗，`app_process` 载入 | `scoverlay/README.md`（javac + d8） |
+| `scoverlay.dex` | SurfaceControl 悬浮窗，`app_process` 载入 | `scoverlay/build.ps1` |
 | 模块 zip | 可选，刷机用 | `module/build-module.ps1` |
 
 ### 历史基线（v2.0.0 Release，旧 APK 方案，非当前所需）
@@ -67,7 +67,7 @@
 1. 二进制 / dex 的 **SHA256**（`espd-arm64`、`scoverlay.dex`）
 2. 对应的 **commit hash**
 3. **构建环境**（NDK / JDK / build-tools 版本）
-4. 可复现构建脚本入口（`tools/espd/build.ps1`、`scoverlay/README.md`、`module/build-module.ps1`）
+4. 可复现构建脚本入口（`tools/espd/build.ps1`、`scoverlay/build.ps1`、`module/build-module.ps1`）
 
 ---
 
@@ -77,19 +77,19 @@
 
 - 预编译产物：仅从 [Releases](https://github.com/e2168708352-web/kihan-esp/releases) 获取
 - **当前方案**：`espd-arm64` + `scoverlay.dex`（无 APK，无签名）
-- `module/bin/espd-arm64`、`overlay/dist/esp.apk` 已加入 `.gitignore`，不再跟踪
-- `overlay/` 目录及 `esp.apk` 属**历史 APK 方案**（已归档），仅作参考，当前部署不使用
+- `module/bin/espd-arm64`、`legacy/overlay/dist/esp.apk` 已加入 `.gitignore`，不再跟踪
+- `legacy/overlay/` 目录及 `esp.apk` 属**历史 APK 方案**（已归档），仅作参考，当前部署不使用
 
 构建脚本：
 
 | 产物 | 脚本 | 状态 |
 |---|---|---|
 | `espd` 守护进程 | `tools/espd/build.ps1` | 当前 |
-| `scoverlay.dex` 悬浮窗 | `scoverlay/README.md` | 当前（无 APK） |
+| `scoverlay.dex` 悬浮窗 | `scoverlay/build.ps1` | 当前（无 APK） |
 | 模块 zip | `module/build-module.ps1` | 可选 |
-| 悬浮窗 APK | `overlay/build.ps1` | 【历史】已归档，非当前方案 |
+| 悬浮窗 APK | `legacy/overlay/build.ps1` | 【历史】已归档，非当前方案 |
 
-> 当前方案无需 APK。旧 APK 方案（`overlay/`）的构建需要基线 APK（含 androidx 依赖），仅作历史参考；从 Releases 下载旧 `esp.apk` 放到 `overlay/dist/esp.apk` 才可作为旧方案基线。
+> 当前方案无需 APK。旧 APK 方案已归档至 `legacy/overlay/`，其构建需要基线 APK（含 androidx 依赖），仅作历史参考。
 
 ---
 

@@ -103,17 +103,28 @@ try {
 
 ### 编译
 
-需要 JDK 17+ 和 Android build-tools（`d8`）。
+需要 JDK 17+ 和 Android SDK（build-tools 的 `d8`、对应 platform 的 `android.jar`）。
+
+一键构建（推荐，自动定位 javac / d8 / android.jar）：
+
+```powershell
+$env:ANDROID_HOME='D:\iOS_Dev_Workspace\SDKs\android-sdk'
+powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1
+#   → scoverlay\dist\scoverlay.dex（打印 SHA256）
+```
+
+手动构建（等价步骤，便于排查）：
 
 ```powershell
 # 1. 编译
 javac --release 17 -cp android.jar -d build src\ScOverlay.java
 
 # 2. 转 dex（内部类必须一起传，否则 d8 报 nest mates 错误）
-d8 --lib android.jar --output build `
+d8 --lib android.jar --output dist `
    build\com\esp\ScOverlay.class `
    "build\com\esp\ScOverlay`$Self.class" `
    "build\com\esp\ScOverlay`$Target.class"
+#   → dist\classes.dex，重命名为 dist\scoverlay.dex
 ```
 
 ### 部署

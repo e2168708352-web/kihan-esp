@@ -53,11 +53,48 @@ public class ScOverlay {
     }
 
     /**
+     * 从 espd.conf 读 screen_w / screen_h（0 或读不到时返回 false）。
+     * 配置优先于自动探测：多分辨率机型切换后 wm size 可能滞后，
+     * 校准过的手工值更可靠。
+     */
+    static boolean readSizeFromConf() {
+        String path = System.getProperty("sco.conf");
+        if (path == null || path.isEmpty()) path = "/data/local/tmp/.esp/espd.conf";
+        try {
+            java.io.File f = new java.io.File(path);
+            if (!f.canRead()) return false;
+            int cw = 0, ch = 0;
+            try (java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("screen_w=")) cw = parseSafe(line.substring(9));
+                    else if (line.startsWith("screen_h=")) ch = parseSafe(line.substring(9));
+                }
+            }
+            if (cw > 0 && ch > 0) { W = cw; H = ch; return true; }
+        } catch (Throwable t) { /* 落到自动探测 */ }
+        return false;
+    }
+
+    static int parseSafe(String s) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    /**
      * 读真实屏幕尺寸。Android 17 没有 fb0 了，改用 wm size。
-     * 注意：本机有多个 display mode（1272x2772 / 1080x2354），用户可能切换，
+     * 优先级：espd.conf 手工校准值 > wm size > dumpsys display。
+     * 本机有多个 display mode（1272x2772 / 1080x2354），用户可能切换，
      * 所以必须运行时读，不能硬编码。
      */
     static boolean readScreenSize() {
+        // 方式 0: espd.conf（人工校准过就以此为准）
+        if (readSizeFromConf()) {
+            p("screen size from conf = " + W + "x" + H);
+            return true;
+        }
+
         // 方式 1: wm size（最直接）
         try {
             ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", "wm size");
@@ -110,8 +147,10 @@ public class ScOverlay {
         SCls = S; TCls = T;
 
         if (!readScreenSize()) {
-            W = 1272; H = 2772;   // 本机实测兜底
-            p("⚠ 读不到屏幕尺寸，用兜底 " + W + "x" + H + "（可能需要手动改）");
+            // 兜底：不写死具体机型，用通用竖屏比例并在日志里明确警告
+            W = 1080; H = 2400;
+            p("⚠ 读不到屏幕尺寸，用通用兜底 " + W + "x" + H
+              + "（请检查 espd.conf 的 screen_w/screen_h，或设备 wm size 权限）");
         } else {
             p("screen size = " + W + "x" + H);
         }

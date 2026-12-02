@@ -97,14 +97,23 @@ OVR=$(su -c "ps -A -o PID,NAME 2>/dev/null | grep app_process64 | grep -v grep |
 if [ -n "$OVR" ]; then
     echo "[5/5] ScOverlay 已在跑: pid=$OVR"
 else
-    su -c "setsid nohup /system/bin/app_process64 -Djava.class.path=$TMP/scoverlay.dex /system/bin com.esp.ScOverlay > $LOGD/scoverlay.log 2>&1 </dev/null &"
+    su -c "setsid nohup /system/bin/app_process64 -Djava.class.path=$TMP/scoverlay.dex -Dsco.conf=$LOGD/espd.conf /system/bin com.esp.ScOverlay > $LOGD/scoverlay.log 2>&1 </dev/null &"
     sleep 4
     OVR=$(su -c "ps -A -o PID,NAME 2>/dev/null | grep app_process64 | grep -v grep | awk '{print \$1}' | head -n1" | tr -d '\r')
     if [ -n "$OVR" ]; then
         echo "[5/5] ScOverlay 启动: pid=$OVR"
-        # F4: 验证 UDP 监听
-        UDP=$(grep -c ':7148' /proc/net/udp6 2>/dev/null || echo 0)
-        [ "$UDP" -gt 0 ] && echo "      UDP 29000 监听 ✓" || echo "      ⚠ UDP 29000 未监听"
+        # F4: 验证 UDP 监听（端口从 conf 读，不硬编码；socket 绑 127.0.0.1 属 IPv4，
+        #     同时查 /proc/net/udp 与 udp6，避免误判）
+        PORT=$(grep -m1 '^port=' $LOGD/espd.conf 2>/dev/null | cut -d= -f2 | tr -d '\r\n ')
+        [ -z "$PORT" ] && PORT=29000
+        PH=$(printf '%04X' "$PORT")
+        UDP4=$(grep -ci ":$PH " /proc/net/udp  2>/dev/null || echo 0)
+        UDP6=$(grep -ci ":$PH " /proc/net/udp6 2>/dev/null || echo 0)
+        if [ "$UDP4" -gt 0 ] || [ "$UDP6" -gt 0 ]; then
+            echo "      UDP $PORT 监听 ✓ (udp=$UDP4 udp6=$UDP6)"
+        else
+            echo "      ⚠ UDP $PORT 未监听"
+        fi
     else
         echo "✗ ScOverlay 没起来"; su -c "tail -n8 $LOGD/scoverlay.log"
         exit 1

@@ -50,15 +50,15 @@
 一键启动：`sh ~/espd-all.sh`（Termux，临时 root 专用）。无 post-fs-data、无 zygote 重启、无 pkill qsguard、无 mount、无 reboot。
 **当前方案不依赖任何 APK**：不需要安装 `com.sys.deskhelper`，悬浮窗由 `scoverlay.dex` 通过 `app_process` 直接创建。
 
-> 旧架构已归档、不再维护：Frida gadget 注入见 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)；APK 悬浮窗（`com.sys.deskhelper`）仅作为历史基线保留在 `overlay/`。当前部署脚本会主动停掉残留的旧 APK 悬浮窗。
+> 旧架构已归档、不再维护：Frida gadget 注入见 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)；APK 悬浮窗（`com.sys.deskhelper`）仅作为历史基线保留在 `legacy/overlay/`。当前部署脚本会主动停掉残留的旧 APK 悬浮窗。
 
 ## 目录
 
 ```
-scoverlay/             ★ 当前方案：SurfaceControl 悬浮窗源码 / 脚本 / ACE 分析（无 APK）
+scoverlay/             ★ 当前方案：SurfaceControl 悬浮窗源码 / 构建脚本 / 脚本 / ACE 分析（无 APK）
 esp/                  参考实现 esp.js（旧脚本，保留作逻辑参考/未来 qjs 复用）
 module/               刷机模块：module.prop、service.d 启动器、bin/espd 二进制+脚本、build 脚本
-overlay/              【历史】旧 APK 悬浮窗源码（smali）+ 构建脚本，非当前方案
+legacy/overlay/       【历史】旧 APK 悬浮窗源码（smali）+ 构建脚本，非当前方案
 tools/espd/           espd 源码（vm / scan / project / udp / main）+ NDK 构建脚本
 tools/                其他历史工具（部署/热更新/gadget 拉取/实验性注入器，legacy）
 docs/                 协议、偏移表、部署、加固、模块方案、旧架构归档
