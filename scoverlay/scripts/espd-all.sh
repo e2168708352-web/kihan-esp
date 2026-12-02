@@ -116,7 +116,10 @@ echo ""
 echo "===== 状态 ====="
 su -c "cat $LOGD/status.json 2>/dev/null" | sed 's/^/  /'
 echo "  overlay 日志:"; su -c "tail -n3 $LOGD/scoverlay.log 2>/dev/null" | sed 's/^/    /'
-GAME=$(su -c "pidof com.tencent.KiHan 2>/dev/null" | awk '{print $1}' | tr -d '\r')
-[ -n "$GAME" ] && echo "  游戏: pid=$GAME" || echo "  游戏未运行 —— 开火影后自动接管"
+# 包名从 espd.conf 读（与 corlos17-adapt 分支保持一致，不硬编码火影）
+PKG=$(grep -m1 '^pkg=' $LOGD/espd.conf 2>/dev/null | cut -d= -f2 | tr -d '\r\n ')
+[ -z "$PKG" ] && PKG=com.tencent.KiHan
+GAME=$(su -c "pidof $PKG 2>/dev/null" | awk '{print $1}' | tr -d '\r')
+[ -n "$GAME" ] && echo "  游戏($PKG): pid=$GAME" || echo "  游戏($PKG)未运行 —— 开游戏后自动接管"
 echo ""
 echo "完成。无 APK、无包名、无权限声明。停止：sh ~/espd-all.sh stop"

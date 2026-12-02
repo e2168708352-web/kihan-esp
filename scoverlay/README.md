@@ -155,12 +155,15 @@ su -c "setsid nohup /system/bin/app_process64 \
 
 ## 与 `corlos17-adapt` 分支的关系
 
-**完全互补，不冲突。**
+**本目录已合并进 `corlos17-adapt` 分支，两者完全互补，不冲突。**
 
 - `corlos17-adapt`：把硬编码包名/类名改成从 `espd.conf` 读（解决「换游戏」问题）
 - `scoverlay`：把悬浮窗从 APK 换成 SurfaceControl（解决「悬浮窗被检测」问题）
 
-两者可以同时使用。若合并，只需保证 `espd-all.sh` 里的 `pkg=` 从 conf 读。
+整合后的 `scripts/espd-all.sh` 从 `espd.conf` 的 `pkg=` 读取目标包名（不硬编码火影），
+所以两个特性可以一起用：换游戏只改 conf，悬浮窗仍保持无 APK/无包名/图层名伪装。
+
+若合并，只需保证 `espd-all.sh` 里的 `pkg=` 从 conf 读。
 
 ## 参考
 
