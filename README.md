@@ -5,6 +5,9 @@
 >
 > **唯一官方分发入口**是本仓库的 [GitHub Releases 页面](https://github.com/e2168708352-web/kihan-esp/releases)。任何以「官方 / 作者授权 / 官方打包」名义在非 Releases 渠道（QQ 群 / 网盘 / 第三方站点 / 收费群）提供的安装包均属冒名，作者不担保，风险自负。
 >
+> **只下最新 Release**：产物是 `espd-arm64` + `scoverlay.dex` + `esp_local-module.zip`。
+> 历史 `v2.0.0` 里挂着的 `esp.apk` 属**已废弃**的旧架构（仓库已整体删除），不要下载、不要与当前模块混用。
+>
 > 官方**不会**索要账号密码、要求关闭安全软件，也不会通过 QQ 群 / 网盘直发安装包。详见 [SECURITY.md](SECURITY.md)。
 
 # kihan-esp → corlos17 适配版

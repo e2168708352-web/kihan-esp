@@ -35,6 +35,14 @@
 - 去掉 node/`esp.js` 检查；新增「已移除的 legacy 路线不得回归」断言
   （`desk-watch.sh` / `esp/` / `legacy/` / `inject` / 两份旧文档 / 被跟踪的 `libhw.*`、`esp.apk`）
 
+### 发布
+
+- 新增 `tools/release.ps1`：用 REST API 管理 Release 附件（`-List` / `-DeleteAsset` / `-Create -Upload`），
+  不依赖 gh CLI，token 只从环境变量读
+- 澄清一个此前没人管的断层：**仓库删了 APK，但 `v2.0.0` Release 里的 APK 附件还在**
+  （GitHub 不随源码删除而清理）。README / SECURITY 现在明确写清「最新 Release 只有
+  `espd-arm64` + `scoverlay.dex` + `esp_local-module.zip`」，并给出清理旧附件的命令
+
 ### 顺带修掉
 
 - `udp.h` 用了 `size_t` 却没 include `<stddef.h>`（靠其他头间接引入，换编译器就会炸）

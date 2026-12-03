@@ -51,11 +51,25 @@
 
 ### 旧方案说明
 
-历史 Release（v2.0.0）曾附带过一个 **APK 形态的悬浮窗**产物，现已从仓库彻底移除：
-源码、构建脚本、资产、以及 gadget 注入工具全部删除，**不再构建、不再分发、也不提供校验值**。
-如果拿到过那份旧产物，它对应的是已被淘汰的架构，不要与当前模块混用。
+历史 Release（`v2.0.0`）附带过一个 **APK 形态的悬浮窗**产物，属**已废弃的旧架构**：
+源码、构建脚本、资产、gadget 注入工具均已从仓库整体删除，当前不再构建、不再支持。
 
-### 每个 Release 必须包含
+该附件仍挂在旧 Release 上（GitHub 不会随源码删除而清理），维护者可用
+`tools/release.ps1 -Tag v2.0.0 -DeleteAsset esp.apk` 移除。在移除之前请直接忽略它——
+它对应的架构已经不存在，只下最新 Release 的 `espd-arm64` / `scoverlay.dex` / `esp_local-module.zip`。
+
+### 当前 Release 应包含 / 不应包含
+
+| 应包含 | 不应包含 |
+|---|---|
+| `espd-arm64`（守护进程） | 任何 `.apk`（旧架构已整体移除） |
+| `scoverlay.dex`（悬浮窗） | `libhw.so` / `libhw.config`（Frida gadget 资产） |
+| `esp_local-module.zip`（模块包，可选） | 任何第三方重打包产物 |
+
+发布用 `tools/release.ps1`（需要 `GITHUB_TOKEN`）：`-List` 看现状、
+`-Tag v2.0.0 -DeleteAsset esp.apk` 清掉历史附件、`-Tag <新版本> -Create -Upload` 发新包。
+
+每个 Release 还必须写明：
 
 1. 二进制 / dex 的 **SHA256**（`espd-arm64`、`scoverlay.dex`）
 2. 对应的 **commit hash**
