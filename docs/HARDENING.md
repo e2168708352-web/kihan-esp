@@ -1,9 +1,12 @@
 # 暴露面分析（v2 · 进程外只读）
 
 > [!NOTE]
-> 本文第四节「残留 1：悬浮窗」针对**旧 APK 方案**（`com.sys.deskhelper`）。该短板已由 [`scoverlay/`](../scoverlay/README.md)（SurfaceControl 无 APK 悬浮窗）解决，评分 3→9。最新分析见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)。
+> 第四节「残留 1：悬浮窗」记录的是**旧 APK 方案**（`com.sys.deskhelper`）的历史问题。
+> 该短板已由 [`scoverlay/`](../scoverlay/README.md)（SurfaceControl 无 APK 悬浮窗）解决，评分 3→9。
+> 最新分析见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)。
 
-v2 的核心不是「藏得更好」，而是**游戏进程里根本没有可查的东西**。旧架构（gadget 注入）的暴露面见 [LEGACY-gadget.md](LEGACY-gadget.md)。
+v2 的核心不是「藏得更好」，而是**游戏进程里根本没有可查的东西**。
+旧架构（Frida gadget 注入）已从仓库移除，其暴露面只作为对比保留在下表中。
 
 > 逐项打分与量化评估见 [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md)（客户端 8.0/10，算上服务端 6.5/10）。
 
@@ -48,21 +51,20 @@ espd 跨进程读其他 app      elf_ok=1  tracerpid=0
 
 ## 四、概率性残留（对手实现了就能抓）
 
-### 残留 1：悬浮窗（最高优先级）
+### 残留 1：悬浮窗（历史：3/10 → 现已解决）
 
-`SYSTEM_ALERT_WINDOW` + 常驻前台服务。反作弊会查窗口是否被覆盖，也会枚举包名+签名。`com.sys.deskhelper` 用 debug 签名、非白名单包名，等于自报身份。
+旧方案是 `SYSTEM_ALERT_WINDOW` + 常驻前台服务的 APK：反作弊查窗口覆盖、枚举包名+签名就命中，
+`com.sys.deskhelper` 还用 debug 签名、非白名单包名，等于自报身份。
 
-压法（按改造量排序）：
+压法（按改造量排序，**三条都已落地**）：
 
-1. **只在游戏前台时创建窗口**，退出立即销毁 —— 去掉常驻前台服务，非对局时段看不到 overlay。改动小，收益中。
-   → **已实现**：`bin/desk-watch.sh` 每 5s 校验一次，游戏进程出现才 `start-foreground-service`，
-   游戏退出即 `stopservice`（只摘服务、不 force-stop，避免被 zygote 反复拉起）；
-   对局中服务被系统回收也会自动恢复（15s 节流）。
-2. **包名/图标伪装成系统组件**（如 `com.android.systemui.overlay` 之类），用 release key 签名。改动小，收益中。
-3. **不用 APK**：espd 直接用 `SurfaceControl` 建 overlay（root 有 `ACCESS_SURFACE_FLINGER`）。没有包名、安装记录、权限声明可查。改造量大（~200 行 native + 输入穿透），收益最高。
-   → **已实现**：`scoverlay/`（`app_process` + `scoverlay.dex`，图层名伪装成 `SurfaceView[随机hex]`）。
-   第 1 条的按需生命周期也随之落在 `module/bin/scoverlay-watch.sh`：游戏在才建窗、退出即摘，
-   非对局期间既无图层也无 `app_process` 进程。综合评分 3 → 9（见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)）。
+1. **只在游戏前台时创建窗口**，退出立即销毁 —— 非对局时段看不到 overlay。
+   → `module/bin/scoverlay-watch.sh` 每 5s 校验一次：游戏进程在才起 `app_process`，
+   退出即摘掉图层与进程（非对局期间既无图层也无常驻进程）。
+2. **包名/图标伪装** —— 无 APK 方案下这一条自然消失（没有包名可枚举）。
+3. **不用 APK**：`SurfaceControl` 直接建 overlay（root 有 `ACCESS_SURFACE_FLINGER`）。
+   → `scoverlay/`（`app_process` + `scoverlay.dex`，图层名伪装成 `SurfaceView[随机hex]`）。
+   综合评分 3 → 9（见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)）。
 
 做 1+2 可把悬浮窗风险从「高危」降到「中低」；做到 3 基本消失——**本项目已走到 3**。
 

@@ -1,6 +1,6 @@
 // udp.h — 单向 UDP 帧发送，协议与 docs/PROTOCOL.md 完全一致
 //
-// 悬浮窗（com.sys.deskhelper）已经在 127.0.0.1:29000 上收文本帧：
+// 悬浮窗（ScOverlay）在 127.0.0.1:<port> 上收文本帧，端口来自 espd.conf 的 port=：
 //   FRAME\n
 //   U <nx> <ny> <hp> <mx> 0 <cd> <dist> <oa>\n   （0~N 行）
 //   A <nx> <ny> <ang> <vang> <spd>\n           （可选 1 行）
@@ -10,6 +10,7 @@
 #define ESPD_UDP_H
 
 #include <stdint.h>
+#include <stddef.h>   /* size_t：udp_send 的签名用到，不能依赖其他头的副作用 */
 
 typedef struct {
     int fd;

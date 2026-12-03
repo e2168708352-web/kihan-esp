@@ -46,7 +46,7 @@ if [ "$CTX" != "u:r:ksu:s0" ]; then
     echo "  先跑：sh ~/root2-now.sh"
     exit 1
 fi
-echo "[1/5] root ok: $CTX"
+echo "[1/4] root ok: $CTX"
 
 # ---------- 2. 资产就位 ----------
 mkdir -p $LOGD
@@ -75,37 +75,28 @@ fi
 su -c "chmod 644 $LOGD/espd.conf 2>/dev/null"
 ESZ=$(su -c "stat -c %s $TMP/espd-arm64 2>/dev/null" | tr -d '\r')
 OSZ=$(su -c "stat -c %s $TMP/scoverlay.dex 2>/dev/null" | tr -d '\r')
-echo "[2/5] 资产: espd=${ESZ:-0}B overlay=${OSZ:-0}B"
+echo "[2/4] 资产: espd=${ESZ:-0}B overlay=${OSZ:-0}B"
 
-# ---------- 3. 停旧 APK 悬浮窗 ----------
-if su -c "pm list packages" 2>/dev/null | grep -q deskhelper; then
-    su -c "am stopservice com.sys.deskhelper/.DeskService" >/dev/null 2>&1 || true
-    su -c "pkill -f deskhelper" >/dev/null 2>&1 || true
-    echo "[3/5] 旧 APK 悬浮窗已停"
-else
-    echo "[3/5] 无旧 APK 悬浮窗"
-fi
-
-# ---------- 4. espd daemon ----------
-# F3: 用 ps -A -o ARGS 并按 "espd-arm64 daemon" 精确匹配：
+# ---------- 3. espd daemon ----------
+# 用 ps -A -o ARGS 并按 "espd-arm64 daemon" 精确匹配：
 # 只看进程名会把正在跑的 `espd-arm64 selftest/scan` 也算成「已在跑」，
 # 于是 daemon 永远没被启动。注意 ps 的 NAME 列没有参数，必须读 ARGS。
 RUN=$(su -c "ps -A -o PID,ARGS 2>/dev/null | grep 'espd-arm64 daemon' | grep -v grep | awk '{print \$1}' | head -n1" | tr -d '\r')
 if [ -n "$RUN" ]; then
-    echo "[4/5] espd 已在跑: pid=$RUN"
+    echo "[3/4] espd 已在跑: pid=$RUN"
 else
     su -c "cd $TMP && setsid nohup ./espd-arm64 daemon > $LOGD/run.log 2>&1 </dev/null &"
     sleep 3
     RUN=$(su -c "ps -A -o PID,ARGS 2>/dev/null | grep 'espd-arm64 daemon' | grep -v grep | awk '{print \$1}' | head -n1" | tr -d '\r')
     if [ -n "$RUN" ]; then
-        echo "[4/5] espd 启动: pid=$RUN"
+        echo "[3/4] espd 启动: pid=$RUN"
     else
         echo "✗ espd 没起来"; su -c "tail -n8 $LOGD/run.log"
         exit 1
     fi
 fi
 
-# ---------- 5. ScOverlay ----------
+# ---------- 4. ScOverlay ----------
 # 判活必须看 cmdline：`grep app_process64` 会命中系统自己的 app_process 进程，
 # 于是脚本认为「overlay 已在跑」，实际一次都没启动（端口当然永远没人听）。
 ovr_pid() {
@@ -118,13 +109,13 @@ ovr_pid() {
 
 OVR=$(ovr_pid 2>/dev/null | head -n1); OVR=${OVR:-}
 if [ -n "$OVR" ]; then
-    echo "[5/5] ScOverlay 已在跑: pid=$OVR"
+    echo "[4/4] ScOverlay 已在跑: pid=$OVR"
 else
     su -c "setsid nohup /system/bin/app_process64 -Djava.class.path=$TMP/scoverlay.dex -Dsco.conf=$LOGD/espd.conf /system/bin com.esp.ScOverlay > $LOGD/scoverlay.log 2>&1 </dev/null &"
     sleep 4
     OVR=$(ovr_pid 2>/dev/null | head -n1); OVR=${OVR:-}
     if [ -n "$OVR" ]; then
-        echo "[5/5] ScOverlay 启动: pid=$OVR"
+        echo "[4/4] ScOverlay 启动: pid=$OVR"
         # F4: 验证 UDP 监听（端口从 conf 读，不硬编码；socket 绑 127.0.0.1 属 IPv4，
         #     同时查 /proc/net/udp 与 udp6，避免误判）
         UDP_PORT=$(grep -m1 '^port=' $LOGD/espd.conf 2>/dev/null | cut -d= -f2 | tr -d '\r\n ')

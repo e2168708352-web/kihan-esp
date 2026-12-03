@@ -31,7 +31,7 @@ mkdir -p "$DIR" 2>/dev/null
 
 # 单例只看 supervisor（PID 文件 + /proc cmdline 校验）。
 # 不能顺便用 `pidof espd-arm64` 提前退出：espd 常驻，而 supervisor 可能被
-# kill -9 过，只判 espd 存活会导致「daemon 在、没人管 desk-watch」永久卡死。
+# kill -9 过，只判 espd 存活会导致「daemon 在、没人管悬浮窗」永久卡死。
 # supervisor 自己会识别已有的 daemon，只做监控，不会抢锁重启。
 # 也不能用 pidof -x espd-supervisor.sh —— 脚本以 "sh 脚本" 方式运行，
 # 进程名是 sh，按 comm 永远匹配不到。

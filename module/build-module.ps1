@@ -1,14 +1,8 @@
 ﻿<#
-  build-module.ps1 (v3) — 把 module/ 打成可刷入的 KernelSU/Magisk 模块 zip
+  build-module.ps1 — 把 module/ 打成可刷入的 KernelSU/Magisk 模块 zip
 
-  架构（v2.0.0+ 起）：进程外只读。
-    espd（C 守护）读游戏内存 → UDP 127.0.0.1 → ScOverlay（SurfaceControl 悬浮窗）
-
-  v3 相对 v2 的变化：
-    - 悬浮窗产物从 esp.apk 换成 scoverlay.dex（SurfaceControl，无 APK / 无包名）
-    - 新增 bin/scoverlay-watch.sh：游戏在才建窗、退出销毁
-    - esp.apk 变成可选 legacy（-AllowNoApk 已无意义，缺省不再报错）
-    - 校验清单按新方案重写，防止「打包成功但刷进去画不出线」
+  架构：espd（C 守护）读游戏内存 → UDP 127.0.0.1 → ScOverlay（SurfaceControl 悬浮窗）。
+  模块包只有 daemon + scoverlay.dex + 脚本，约 44KB，不含任何 APK。
 
   用法：
     powershell -ExecutionPolicy Bypass -File module\build-module.ps1
@@ -21,7 +15,6 @@
 #>
 param(
   [string]$Out = '',
-  [switch]$AllowNoApk,        # legacy：允许没有 esp.apk（现在缺省就不需要）
   [switch]$AllowNoEspd,
   [switch]$AllowNoOverlay
 )
@@ -93,15 +86,6 @@ Copy-Item (Join-Path $PSScriptRoot 'META-INF') $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot 'service.d') $stage -Recurse
 Copy-Item $bin (Join-Path $stage 'bin') -Recurse
 
-# legacy APK 只在真的存在时才带（新方案不需要，刷进去纯属多一个可枚举包）
-$apk = Join-Path $repo 'legacy\overlay\dist\esp.apk'
-if (Test-Path $apk) {
-  $espStage = Join-Path $stage 'esp'
-  New-Item -ItemType Directory -Force $espStage | Out-Null
-  Copy-Item $apk $espStage
-  Write-Host '      附带 legacy esp.apk（仅当 scoverlay.dex 缺失时 supervisor 才用它）'
-}
-
 # -------- 4. 打包（entry 用 '/' 且无顶层目录） --------
 if (Test-Path $Out) { Remove-Item $Out -Force }
 Add-Type -AssemblyName System.IO.Compression
@@ -127,20 +111,21 @@ $zip2 = [System.IO.Compression.ZipFile]::OpenRead($Out)
 try {
   $names = @($zip2.Entries | ForEach-Object { $_.FullName })
 
-  $bad = @($names | Where-Object { $_ -match '97_esp_module|libhw\.so\.gz|libhw\.config' })
-  if ($bad.Count -gt 0) { $badList = $bad -join ', '; throw "legacy files still in zip: $badList" }
+  # 旧架构残留：新模块里绝不该出现（出现说明有人把已删除的文件加回来了）
+  $bad = @($names | Where-Object { $_ -match '97_esp_module|libhw\.so|libhw\.config|esp\.apk|desk-watch' })
+  if ($bad.Count -gt 0) { $badList = $bad -join ', '; throw "legacy files in zip: $badList" }
 
-  $need = @('module.prop','service.d/97_espd.sh','bin/espd-arm64','bin/espd-supervisor.sh',
-            'bin/espd.conf','bin/desk-watch.sh','bin/espd_boot.sh','bin/scoverlay-watch.sh')
+  $need = @('module.prop','service.d/97_espd.sh','bin/espd-supervisor.sh',
+            'bin/espd.conf','bin/espd_boot.sh','bin/scoverlay-watch.sh')
   if (!$AllowNoEspd)    { $need += 'bin/espd-arm64' }
   if (!$AllowNoOverlay) { $need += 'bin/scoverlay.dex' }
-  foreach ($n in ($need | Select-Object -Unique)) {
+  foreach ($n in $need) {
     if ($names -notcontains $n) { throw "missing required file in zip: $n" }
   }
 
   # 关键：可执行脚本不该带 CRLF（Android 的 sh 会因 \r 报 "not found"）
   foreach ($n in @('service.d/97_espd.sh','bin/espd-supervisor.sh','bin/espd_boot.sh',
-                   'bin/desk-watch.sh','bin/scoverlay-watch.sh')) {
+                   'bin/scoverlay-watch.sh')) {
     if ($names -notcontains $n) { continue }
     $e = $zip2.GetEntry($n)
     $sr = New-Object System.IO.StreamReader($e.Open())

@@ -1,6 +1,5 @@
 // project.h — 投影与变换数学（纯函数，无 IO，可在任意 host 上单测）
 //
-// 与 esp/esp.js 里的 buildView()/project() 完全等价，只是从 JS 搬到了 C。
 // 之所以不用 Unity 的 worldToCameraMatrix：这套渲染管线下实测返回近似单位
 // 矩阵，用它投影会把世界坐标当相机坐标（线钉死）。这里一律用相机 Transform
 // 的位置 + 旋转自建视图矩阵。
@@ -28,7 +27,7 @@ int project_point(const mat4 *mv, const mat4 *proj,
 /* 透视投影矩阵（自建，fov 需一次性校准；单位：度） */
 void build_persp(mat4 *mp, float fov_deg, float aspect, float near_z, float far_z);
 
-/* 生成一个已知答案的用例，校验 build_view/project_point 与 esp.js 一致 */
+/* 生成一个已知答案的用例（正前方居中 / 左右上下方向 / 背后点剔除） */
 int project_selftest(char *msg, int cap);
 
 #endif

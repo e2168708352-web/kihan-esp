@@ -66,7 +66,7 @@ espd 加载域                     u:r:ksu:s0
 ### `TracerPid` 验证
 
 ```
-espd probe --pkg com.sys.deskhelper
+espd probe --pkg <目标包名>
   "tracerpid": 0
 ```
 

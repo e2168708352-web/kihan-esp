@@ -60,7 +60,7 @@ void build_view(mat4 *mv, const float camPos[3], const float q[4]) {
     float t1 = -(a10 * camPos[0] + a11 * camPos[1] + a12 * camPos[2]);
     float t2 = -(a20 * camPos[0] + a21 * camPos[1] + a22 * camPos[2]);
 
-    /* 列主序 + z 行取反（与 esp.js buildView 一致） */
+    /* 列主序 + z 行取反（Unity 视图空间是右手 -Z，这里统一翻成左手） */
     mv->m[0] = a00; mv->m[1] = a10; mv->m[2] = -a20; mv->m[3] = 0;
     mv->m[4] = a01; mv->m[5] = a11; mv->m[6] = -a21; mv->m[7] = 0;
     mv->m[8] = a02; mv->m[9] = a12; mv->m[10] = -a22; mv->m[11] = 0;

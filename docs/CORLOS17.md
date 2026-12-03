@@ -1,8 +1,9 @@
 # corlos17 适配指南（kihan-esp → corlos17）
 
 > [!NOTE]
-> 本文提到的「悬浮窗 APK（esp.apk / Setup.smali）」属**旧方案**。当前方案已改用 [`scoverlay/`](../scoverlay/README.md)（无 APK），
-> 悬浮窗侧不再有 `Setup.smali` 包名硬编码问题；只需按本文确定游戏包名并填入 `espd.conf` 的 `pkg=` 即可。
+> 本仓库是 corlos17 适配版：只需按本文确认真实包名并填入 `espd.conf` 的 `pkg=`，
+> 悬浮窗用 [`scoverlay/`](../scoverlay/README.md)（SurfaceControl，无 APK），
+> 不涉及任何包名/签名改写。
 
 本仓库是 `kihan-esp`（火影 `com.tencent.KiHan`）的 **corlos17 适配版**。
 架构不变：**进程外只读** ESP，root 守护 `espd` 用 `process_vm_readv` 读内存、
@@ -14,18 +15,12 @@
 |---|---|---|
 | 游戏包名 | 硬编码 `com.tencent.KiHan` | 统一由 `/data/local/tmp/.esp/espd.conf` 的 `pkg=` 读取 |
 | daemon 读 pkg | 只认命令行 `--pkg` | 命令行未指定时从 conf 读（已改 `main.c`） |
-| supervisor / desk-watch / boot | 各脚本硬编码包名 | 全部改为从 conf 读取 `pkg=` / `overlay_pkg=` |
+| supervisor / watch / boot | 各脚本硬编码包名 | 全部改为从 conf 读取 `pkg=` |
 | 默认包名 | `com.tencent.KiHan` | `com.corlos17.game`（占位，需按真机改） |
 | 类命名空间 | `KH` | 默认 `Assembly-CSharp`（corlos17 常见，需真机确认） |
 
-悬浮窗 APK（`com.sys.deskhelper`）与 UDP 协议（`127.0.0.1:29000`，`FRAME/U/A/END` 帧）
-**完全不变**，无需重编译悬浮窗即可画线。
-
-> 说明：悬浮窗 APK 内「部署状态」页（`Setup.smali`）原先显示游戏 pid 时硬编码了火影包名，
-> 源码里已改为从 `espd.conf` 的 `pkg=` 动态读取。若你直接用 Releases 的预编译 `esp.apk`
-> （未重编译），核心画线**不受影响**，只是该状态页显示的 pid 会匹配不到新包名——
-> 真正确认游戏是否在跑请看 `adb shell pidof <你的包名>`，或跑 `tools/probe-corlos17.sh`。
-> 需要重编译 APK 让状态页也适配时：装 apktool 3.x 后执行 `overlay\build.ps1`。
+UDP 协议（`127.0.0.1:<port>`，`FRAME/U/A/END` 帧）**完全不变**；
+悬浮窗是 `scoverlay.dex`，端口同样从 `espd.conf` 的 `port=` 读，无需重编译即可画线。
 
 ## 你需要做的（真机校准）
 

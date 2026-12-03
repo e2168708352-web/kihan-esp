@@ -10,7 +10,7 @@
 #   1) 自检：是否真的在 ksu 域（临时 root 是否生效）
 #   2) 从模块目录同步 espd 到 /data/local/tmp/.esp/bin（防止模块被清理）
 #   3) 起 supervisor（单例）
-#   4) 报告悬浮窗状态（ScOverlay dex；无 dex 时回退 legacy APK）
+#   4) 报告悬浮窗状态（ScOverlay dex + 看护进程）
 #   5) 输出完整状态
 #
 # 不依赖：service.d、post-fs-data、zygisk、reboot
@@ -105,7 +105,6 @@ fi
 
 # 配置就绪后再读包名（此时 $W/espd.conf 已存在）；模板兜底防首次缺失。
 GAME=$(conf_get "$W/espd.conf" pkg "com.corlos17.game")
-OVERLAY=$(conf_get "$W/espd.conf" overlay_pkg "com.sys.deskhelper")
 
 # ---------- 3. 起 supervisor ----------
 echo ""
@@ -173,29 +172,25 @@ echo ""
 echo "[4] 悬浮窗"
 DEXW="$W/scoverlay.dex"
 [ -f "$DEXW" ] || DEXW="$M/bin/scoverlay.dex"
-if [ -f "$DEXW" ]; then
-  echo "    ScOverlay dex: $DEXW ($(stat -c %s "$DEXW" 2>/dev/null) B)"
-  if [ -f "$M/bin/scoverlay-watch.sh" ]; then
-    echo "    由 supervisor 托管的 scoverlay-watch 负责：游戏在才建窗、退出销毁"
-    if [ -n "$(pidof app_process64 2>/dev/null)" ]; then
-      echo "    overlay: $(pidof app_process64 | awk '{print $1}') （进程在；没游戏时可能尚未建窗）"
-    else
-      echo "    overlay: 未建窗（开游戏后 5s 内自动起）"
-    fi
-  else
-    echo "    !! 缺 $M/bin/scoverlay-watch.sh，悬浮窗不会自启"
-  fi
+if [ ! -f "$DEXW" ]; then
+  echo "    !! 缺 scoverlay.dex（$M/bin/scoverlay.dex）—— 模块不完整，画不出线"
+elif [ ! -f "$M/bin/scoverlay-watch.sh" ]; then
+  echo "    !! 缺 scoverlay-watch.sh，悬浮窗不会自启"
 else
-  echo "    无 scoverlay.dex，尝试 legacy APK 方案"
-  if pm list packages 2>/dev/null | grep -q "package:$OVERLAY"; then
-    echo "    已安装 legacy APK ✓"
-  elif [ -f "$M/esp/esp.apk" ]; then
-    echo "    安装中..."
-    pm install -r -g "$M/esp/esp.apk" 2>&1 | tail -1 | sed 's/^/      /'
+  echo "    ScOverlay dex: $DEXW ($(stat -c %s "$DEXW" 2>/dev/null) B)"
+  echo "    由 supervisor 托管的 scoverlay-watch 负责：游戏在才建窗、退出销毁"
+  # 判活看 cmdline：系统自己的 app_process 进程也占这个名字，只看进程名会永远「已在跑」
+  OVP=""
+  for p in $(pidof app_process64 app_process 2>/dev/null); do
+    case "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" in
+      *com.esp.ScOverlay*) OVP=$p; break ;;
+    esac
+  done
+  if [ -n "$OVP" ]; then
+    echo "    overlay: pid=$OVP（已建窗）"
   else
-    echo "    !! 既无 scoverlay.dex 也无 esp.apk —— 画不出线"
+    echo "    overlay: 未建窗（开游戏后 5s 内自动起）"
   fi
-  appops set "$OVERLAY" SYSTEM_ALERT_WINDOW allow 2>/dev/null && echo "    悬浮窗权限 ✓"
 fi
 
 # ---------- 5. 状态汇总 ----------

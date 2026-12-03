@@ -89,23 +89,22 @@ worldToCameraMatrix = Scale(1,1,-1) · TRS(camPos, camRot, 1)⁻¹
 
 ## 重新 dump
 
-游戏更新后，把 `esp.js` 顶部 `FILE_LOG` 改成 `true`，重载脚本，看 `/data/user/0/com.tencent.KiHan/files/esp7.txt`：
+游戏更新后，**用 `espd scan` 重取基线**（旧脚本的 `FILE_LOG` 调试通道已随 gadget 架构移除）：
 
-- `pvp: no class` → `KH.PVPStatis` 改名了
-- `pvp: no statis field` → `statis` 字段改名了
-- `pvp first: enSub=... mySub=...` → 替身字段读到了但值不对 → `0xc8/0xd0` 偏移变了
-- `entity hooks=0` → `VActor.LateUpdate/Update` 找不到了
-- `mat=0` → 相机矩阵没取到（不在对局内，或 `Camera.main` 变了）
-
-要定位新偏移，先按类名/字段名遍历：
-
-```js
-// 在 gadget 的 REPL 或脚本里
-var it = Memory.alloc(Process.pointerSize); it.writePointer(ptr(0));
-for (var f = pCF(klass, it); !f.isNull(); f = pCF(klass, it)) {
-  console.log(pFN(f).readUtf8String(), pFO(f).toString(16));
-}
+```sh
+su -c "sh -c '/data/adb/modules/esp_local/bin/espd-arm64 scan PVPStatis Assembly-CSharp'"
+su -c "sh -c '/data/adb/modules/esp_local/bin/espd-arm64 scan Transform UnityEngine'"
 ```
+
+判读：
+
+- `字符串未找到` → 类改名了
+- 有字符串但无有效类引用 → metadata 布局或类表变了
+- 字段列表里缺 `statis` / `m_myPlayerCtrl` → 字段改名
+- 字段在但 offset 与预期差很多 → 该类布局变了（`espd.conf` 用字段名读，offset 会自适应）
+
+旧 gadget 的 `Memory.alloc` 遍历片段（`pCF/pFN/pFO`）已无用，
+需要人工核对字段时直接用 `espd scan` 的输出。
 
 字段顺序通常会变，但**名字基本不变**（除非加固壳把 metadata 加密了）。
 
@@ -143,5 +142,5 @@ su -c "sh -c '$BIN scan Camera UnityEngine'"
 
 ### 已知缺口
 
-- 非 PVP 场景（练习场/PVE）没有 `PVPStatis`，旧脚本有「离相机最近=自己，离自己最近=敌人」兜底（`pickByCam()`），v2 的 `espd` 尚未实现，当前只对局内出线。
-- 敌人技能 CD 倒计时：替身 CD 逻辑在旧 `esp.js` 里，espd 版本待移植。
+- 非 PVP 场景（练习场/PVE）没有 `PVPStatis`，v2 的 `espd` 尚未实现「离相机最近=自己」兜底，当前只对局内出线。
+- 敌人技能 CD 倒计时：替身 CD 逻辑在 v1 脚本里实现过（已随旧架构移除），espd 版本待移植。

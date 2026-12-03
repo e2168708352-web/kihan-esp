@@ -52,7 +52,8 @@
 ### 旧方案说明
 
 `v2.0.0` Release 曾附带 `esp.apk`（`com.sys.deskhelper`，debug 签名），那是**旧 APK 悬浮窗方案**的历史产物。
-该方案已归档至 `legacy/overlay/`，**当前部署完全不需要它**，此处不再登记其哈希与签名指纹——
+该方案已从仓库整体移除（源码、构建脚本、`esp.js`、Frida gadget 工具一并删除），
+**当前部署完全不需要它**，此处不再登记其哈希与签名指纹——
 如确需核对旧版本，请直接看 `v2.0.0` 那个 Release 页面的附件说明。
 
 ### 每个 Release 必须包含
@@ -70,8 +71,7 @@
 
 - 预编译产物：仅从 [Releases](https://github.com/e2168708352-web/kihan-esp/releases) 获取
 - **当前方案**：`espd-arm64` + `scoverlay.dex`（无 APK，无签名）
-- `module/bin/espd-arm64`、`legacy/overlay/dist/esp.apk` 已加入 `.gitignore`，不再跟踪
-- `legacy/overlay/` 目录及 `esp.apk` 属**历史 APK 方案**（已归档），仅作参考，当前部署不使用
+- `module/bin/espd-arm64`、`module/bin/scoverlay.dex`、`scoverlay/dist/` 均已在 `.gitignore` 中，不跟踪
 
 构建脚本：
 
@@ -79,10 +79,8 @@
 |---|---|---|
 | `espd` 守护进程 | `tools/espd/build.ps1` | 当前 |
 | `scoverlay.dex` 悬浮窗 | `scoverlay/build.ps1` | 当前（无 APK） |
-| 模块 zip | `module/build-module.ps1` | 可选 |
-| 悬浮窗 APK | `legacy/overlay/build.ps1` | 【历史】已归档，非当前方案 |
-
-> 当前方案无需 APK。旧 APK 方案已归档至 `legacy/overlay/`，其构建需要基线 APK（含 androidx 依赖），仅作历史参考。
+| 模块 zip | `module/build-module.ps1` | 当前 |
+| 一键全构建 | `build.ps1` | 当前 |
 
 ---
 
@@ -95,7 +93,7 @@
 | 权限 | root（KernelSU / Magisk / APatch 等），运行在 `u:r:ksu:s0` 域 |
 | 内存访问 | 仅对目标游戏进程使用 `process_vm_readv` **只读**；不写目标内存、不 ptrace attach（`TracerPid=0`）、不做 inline hook |
 | 文件访问 | 仅读写自身工作目录 `/data/local/tmp/.esp/`；**不写游戏目录一个字节** |
-| 网络目标 | 仅 UDP `127.0.0.1:29000`（本机回环），发往悬浮窗；**无外网连接、无远程上报** |
+| 网络目标 | 仅 UDP `127.0.0.1:<port>`（本机回环，端口来自 `espd.conf`），发往悬浮窗；**无外网连接、无远程上报** |
 | 动态加载 | 禁止动态加载不明 `dex` / `so`；禁止从远程拉取可执行文件 |
 
 代码边界详见 `docs/HARDENING.md` 与 `docs/SECURITY-ASSESSMENT.md`。
@@ -107,9 +105,9 @@
 发现疑似冒名 / 盈利 / 捆绑分发时：
 
 1. **取证**：截图、记录 URL、文件 SHA256、发现时间；
-2. **记录**：写入 `docs/REPORT-DRAFTS.md` 巡查记录；
+2. **比对**：与 Releases 页面登记的 SHA256 / commit 对照，确认非官方；
 3. **公告**：在本文件"非官方渠道公告"小节声明该渠道非官方；
-4. **举报草稿**：按 `docs/REPORT-DRAFTS.md` 模板 A/B/C 生成 GitHub / 域名托管商 / 应用商店举报草稿；
+4. **举报**：向 GitHub Support / 域名托管商 abuse / 应用商店提交，附上述证据与官方 Releases 链接；
 5. **发送前**：**必须由人类确认**。不主动与冒名者交涉，不承诺法律行动。
 
 ### 非官方渠道公告

@@ -1,26 +1,27 @@
 # 部署（v2 · 进程外只读）
 
-> [!NOTE]
-> 当前推荐方案是 [`scoverlay/`](../scoverlay/README.md)（无 APK，app_process + SurfaceControl），一键 `sh ~/espd-all.sh`。
-> 本文档描述的是「刷机模块 + espd」的历史部署路线（含旧 APK 悬浮窗），仅作参考；`probe --pkg com.sys.deskhelper` 一类命令针对旧方案，当前方案请探游戏包名（见 `espd.conf` 的 `pkg=`）。
+> 两条部署路线，都由同一份 `espd.conf` 驱动：
+> 刷模块（`service.d → supervisor → espd + scoverlay-watch`），
+> 或临时 root 下一键 `sh ~/espd-all.sh`（见 [`scoverlay/`](../scoverlay/README.md)）。
 
-新架构只有一条部署路线：模块 + espd 守护。**不需要 Zygisk / ZygiskFrida / gadget，不需要重启 zygote，不需要重启手机之外的任何手工操作**。旧三路线（模块/手动/frida-server）见 [LEGACY-gadget.md](LEGACY-gadget.md)。
+只有一条部署路线：模块 + espd 守护 + ScOverlay。**不需要 Zygisk / gadget / 重启 zygote**。
 
 ## 一、构建
 
 ```powershell
-# 1. 编译 espd（本地 NDK 28.2，零下载；生成 tools\espd\dist\espd-arm64）
+# 一键：espd + scoverlay.dex + 模块 zip
 $env:ANDROID_HOME='D:\iOS_Dev_Workspace\SDKs\android-sdk'
-powershell -ExecutionPolicy Bypass -File tools\espd\build.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1
 
-# 32 位设备（罕见）加 -Abi arm 或 -Abi all
-
-# 2. 打包模块（build 脚本会把 espd-arm64 放进 bin/，并校验无旧架构残留）
-powershell -ExecutionPolicy Bypass -File module\build-module.ps1
-#   → dist\esp_local-module.zip  (~2.8MB)
+# 或分步
+powershell -ExecutionPolicy Bypass -File tools\espd\build.ps1      # → tools\espd\dist\espd-arm64
+powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1       # → scoverlay\dist\scoverlay.dex
+powershell -ExecutionPolicy Bypass -File module\build-module.ps1   # → dist\esp_local-module.zip (~44KB)
 ```
 
-build 脚本已内置校验：zip 里必须含 `module.prop`、`service.d/97_espd.sh`、`bin/espd-{arm64,arm}`、`bin/espd-supervisor.sh`、`bin/espd.conf`，且不含 `97_esp_module.sh`/`libhw.so.gz`/`libhw.config`。
+build 脚本已内置校验：zip 里必须含 `module.prop`、`service.d/97_espd.sh`、
+`bin/espd-arm64`、`bin/espd-supervisor.sh`、`bin/espd.conf`、`bin/scoverlay.dex`、`bin/scoverlay-watch.sh`，
+且不含 `97_esp_module.sh` / `libhw.so.gz` / `libhw.config` 之类旧架构残留。
 
 ## 二、刷入
 
@@ -46,7 +47,6 @@ $adb='D:\iOS_Dev_Workspace\SDKs\android-sdk\platform-tools\adb.exe'
   bin/scoverlay-watch.sh        悬浮窗按需生命周期
   bin/scoverlay.dex             悬浮窗本体（SurfaceControl，无 APK）
   bin/espd.conf                 配置模板
-  esp/esp.apk                   【可选】legacy，仅缺 scoverlay.dex 时使用
 
 /data/local/tmp/.esp/
   espd.conf                     首次从模块拷贝，升级不覆盖
@@ -70,8 +70,7 @@ $adb='D:\iOS_Dev_Workspace\SDKs\android-sdk\platform-tools\adb.exe'
 BIN=/data/adb/modules/esp_local/bin/espd-arm64
 echo "ctx=$(cat /proc/self/attr/current)"
 $BIN selftest
-$BIN probe --pkg com.sys.deskhelper --dir /data/local/tmp/.esp
-$BIN probe --pkg com.tencent.KiHan --dir /data/local/tmp/.esp   # 游戏没开会报 not running，正常
+$BIN probe --pkg com.corlos17.game --dir /data/local/tmp/.esp   # 游戏没开会报 not running，正常
 cat /data/local/tmp/.esp/status.json
 ```
 
@@ -111,16 +110,15 @@ cat /data/local/tmp/.esp/status.json      # cam=1 pvp=1 表示解析成功
 | `scan` 报「没有字段」 | 字段名改了 | 改 `espd.conf` 的 `field_*` |
 | 状态 `pvp=0` | 不在对局 / PVPStatis 未解析 | 进 PVP 对局；看日志的 `PVPStatis 解析失败` |
 | 状态 `cam=0` | Camera 解析失败 | 看日志；核对 `camera_ns/class` |
-| 悬浮窗不出线但状态正常 | UDP 被拦截 / 悬浮窗没装 | `pm list packages \| grep deskhelper`；确认 29000 端口 |
-| `errors` 持续涨 | UDP 发送失败 | 确认悬浮窗在收 127.0.0.1:29000 |
+| 悬浮窗不出线但状态正常 | UDP 没人收 / overlay 没起 | `ps -A -o ARGS \| grep ScOverlay`；确认 `espd.conf` 的 `port=` |
+| `errors` 持续涨 | UDP 发送失败 | 确认 ScOverlay 在 `127.0.0.1:<port>` 上收包（`/proc/net/udp` 查端口） |
 
 ## 七、卸载
 
 ```sh
+kill $(cat /data/local/tmp/.esp/supervisor.pid) 2>/dev/null
 kill $(pidof espd-arm64) 2>/dev/null
-kill $(pidof -x espd-supervisor.sh) 2>/dev/null
 # 管理器里停用/删除 esp_local 模块；或：
 rm -rf /data/adb/modules/esp_local
-pm uninstall com.sys.deskhelper
 rm -rf /data/local/tmp/.esp
 ```

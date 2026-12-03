@@ -1,4 +1,4 @@
-# scoverlay — 纯 SurfaceControl 悬浮窗（替代 esp.apk）
+# scoverlay — 纯 SurfaceControl 悬浮窗（无 APK）
 
 > 用 `app_process` + `SurfaceControl` 画线，**无 APK、无包名、无签名、无权限声明**
 
@@ -44,13 +44,13 @@
 ```
 [espd daemon]  process_vm_readv 读游戏内存
       │
-      │ UDP 127.0.0.1:29000  (FRAME / U / A / END，协议与 docs/PROTOCOL.md 完全一致)
+      │ UDP 127.0.0.1:<port>  (FRAME / U / A / END，协议见 docs/PROTOCOL.md)
       ▼
 [ScOverlay]  收帧 → 解析 → Canvas 画线 → SurfaceControl 图层
                 （跑在 u:r:ksu:s0 域，用 app_process 启动）
 ```
 
-**协议零改动**，所以原版 `esp.apk` 和本方案可以互换——只要 UDP 帧格式不变。
+**协议零改动**：任何遵守 `FRAME/U/A/END` 的生产者都能驱动它，端口从 `espd.conf` 读。
 
 ## 关键实现点
 

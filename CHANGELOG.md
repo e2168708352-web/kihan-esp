@@ -2,6 +2,43 @@
 
 格式：`版本 — 日期 — 主题`。只记影响行为或构建的改动。
 
+## v2.3 — 2026-12-03 — 精简：删除整条旧路线
+
+### 删除（-749 行代码 / -160KB 资产）
+
+- `legacy/` 整个目录：旧 APK 悬浮窗 smali（24 个文件 137KB）、`assets/`、`build.ps1`、`apktool.yml`、README。
+  它从 v2.0 起就不再是部署路径，留着只是一份会被误用、需要单独维护的副本。
+- `esp/esp.js`（28KB 参考实现）：依赖早已不存在的 qjs + Frida runtime，是死代码；
+  协议语义由 `docs/PROTOCOL.md` 完整描述，实现已在 `tools/espd/` 与 `scoverlay/src/` 落地。
+- `tools/inject/`、`tools/deploy.ps1`、`tools/update-esp-js.ps1`、`tools/fetch-gadget.ps1`：
+  gadget 注入路线的一次性工具。
+- `module/bin/desk-watch.sh`：旧 APK 前台服务的开关，随 APK 路线一起移除。
+- `docs/LEGACY-gadget.md`、`docs/REPORT-DRAFTS.md`：旧架构归档 + 内部巡查草稿（内容过期，哈希早已对不上）。
+
+### 随之收敛的代码路径
+
+- supervisor：删掉「无 dex 就装 APK + 起 desk-watch」的兜底分支，现在缺 dex 只写一行 WARN
+- espd_boot：删掉 APK 安装与 `appops set` 段；判 overlay 存活改为 cmdline 校验（原来 `pidof app_process64` 会命中系统进程）
+- espd-all：删掉「停旧 APK 悬浮窗」步骤（5 步变 4 步）
+- build-module：不再打包 APK；校验清单里把 `esp.apk` / `desk-watch` / `libhw.*` 列为**禁止出现**
+- `.gitignore`：清掉 legacy / gadget / apktool 等 20 余行失效条目
+- ScOverlay：删掉只赋值不用的 `SCls` 字段
+
+### 文档
+
+- README / SECURITY / MODULE / DEPLOY / HARDENING / CORLOS17 / OFFSETS / PROTOCOL /
+  SECURITY-ASSESSMENT 全部去掉指向已删除文件的链接与段落；HARDENING 的「三条压法」改为均已落地的历史结论
+- `docs/OFFSETS.md`「重新 dump」从 gadget REPL 脚本改为 `espd scan` 的实际用法
+
+### CI
+
+- 去掉 node/`esp.js` 检查；新增「已移除的 legacy 路线不得回归」断言
+  （`desk-watch.sh` / `esp/` / `legacy/` / `inject` / 两份旧文档 / 被跟踪的 `libhw.*`、`esp.apk`）
+
+### 顺带修掉
+
+- `udp.h` 用了 `size_t` 却没 include `<stddef.h>`（靠其他头间接引入，换编译器就会炸）
+
 ## v2.2 — 2026-12-03 — 全仓 bug 清扫
 
 ### 修复（静默失效类）

@@ -607,8 +607,8 @@ static int mode_daemon(const opts *o_in) {
                     if (m > 0 && flen + m < (int)sizeof frame) flen += m;
                 } else behind++;
 
-                /* A 行：自己脚下屏幕坐标 + 朝敌方位角。角度用屏幕像素空间算（与 esp.js 一致）。
-                 * vang/spd 本版只画线不画箭头，固定 -999/0。 */
+                /* A 行：自己脚下屏幕坐标 + 朝敌方位角。角度用屏幕像素空间算
+                 * （与悬浮窗的绘制坐标一致）。vang/spd 本版只画线不画箭头，固定 -999/0。 */
                 if (myVis) {
                     float ang = -999.0f;
                     if (enVis) {

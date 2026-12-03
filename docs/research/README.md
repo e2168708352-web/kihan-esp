@@ -2,9 +2,12 @@
 
 本目录收录**外部公开项目的逆向分析笔记**，用于对照 ACE 反作弊的实现与检测逻辑，**不是本仓库原创内容**，版权归原作者。
 
+> 笔记正文里的相对路径（`truevision/`、`kernel/`、`zygisk-esp/` 等）指**原项目**的目录结构，
+> 不是本仓库的路径，点开自然 404。原文保留原样，方便对照上游。
+
 本项目自身的研究结论在：
 
-- [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md) — 本项目对 ACE 四条封号铁证的分析与加固方案（一加 Turbo 6 / ColorOS 17 实测）
+- [`scoverlay/docs/ACE-分析与加固.md`](../../scoverlay/docs/ACE-分析与加固.md) — 本项目对 ACE 四条封号铁证的分析与加固方案（一加 Turbo 6 / ColorOS 17 实测）
 - [`docs/HARDENING.md`](../HARDENING.md) — 暴露面分析
 - [`docs/SECURITY-ASSESSMENT.md`](../SECURITY-ASSESSMENT.md) — 逐项量化评估
 

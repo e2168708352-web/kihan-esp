@@ -1,10 +1,9 @@
 # 模块方案（v2 · 进程外只读）
 
 > [!NOTE]
-> 本文档描述「刷机模块」方案。悬浮窗**已换为 ScOverlay**（`scoverlay.dex` + `app_process`，
+> 本文档描述「刷机模块」方案。悬浮窗是 ScOverlay（`scoverlay.dex` + `app_process`，
 > 无 APK / 无包名 / 无权限声明），见 [`scoverlay/`](../scoverlay/README.md)。
-> 旧 APK（`com.sys.deskhelper`）只作为 legacy 兜底：仅当模块里没有 `scoverlay.dex` 时
-> supervisor 才会退回 APK 路线。
+> 旧 APK 与 gadget 路线已从仓库整体移除。
 
 从「对抗 secureguard 的战争机器」退化成「一个开机启动器 + 一个只读进程」。
 
@@ -36,10 +35,8 @@ esp_local/
 │   ├── espd-supervisor.sh      单例 + 退避 5→15→60s + 日志轮转 + 悬浮窗托管
 │   ├── scoverlay-watch.sh      悬浮窗按需生命周期：游戏在才建窗、退出销毁
 │   ├── scoverlay.dex           悬浮窗本体（SurfaceControl，无 APK）
-│   ├── desk-watch.sh           legacy：旧 APK 前台服务的开关（仅兜底路径用）
 │   ├── espd_boot.sh            临时 root 下的一键恢复脚本
 │   └── espd.conf               配置模板（类/字段名、投影校准、端口）
-└── esp/                        【可选】legacy esp.apk，只有在没有 scoverlay.dex 时才被使用
 ```
 
 **模块 zip 已不含 APK**：`dist/esp_local-module.zip` 约 42KB（daemon + dex + 脚本），
@@ -113,9 +110,8 @@ espd daemon --dir /data/local/tmp/.esp
   只比进程名会永远认为「已经起了」，一次都不会启动。
 - **端口**从 `espd.conf` 的 `port=` 读，ScOverlay 与 espd 共用同一份配置，
   改端口不用改代码。
-- **legacy APK 兜底**：仅当模块里没有 `scoverlay.dex` 时才走 APK 路线
-  （`pm install -r -g` 5 次重试 + 10s 间隔——冷启动阶段 pm service 还没起来，
-  旧日志里 `Can't find service: package`，第 3 次才成功，这段逻辑别删）。
+- **没有第二条路线**：模块里缺 `scoverlay.dex` 时 supervisor 只写一行 WARN 并继续跑 daemon，
+  不会再回退到装 APK（那条路已移除，留着只会制造一个没人维护的分支）。
 
 ## 生命周期
 
@@ -143,11 +139,9 @@ touch /data/adb/modules/esp_local/disable
 # 完整卸载
 rm -rf /data/adb/modules/esp_local
 rm -rf /data/local/tmp/.esp
-# 只有走过 legacy APK 路线的设备才需要下面这行（ScOverlay 方案没有安装记录）
-pm uninstall com.sys.deskhelper 2>/dev/null
 ```
 
-回滚旧架构：`git checkout <旧 commit> -- module/ esp/ docs/` 重新打包（旧流程见 `docs/LEGACY-gadget.md`）。
+回滚旧架构只能回 git 历史（v2.0 之前的提交），仓库里不再保留旧实现。
 
 ## 当前实现状态
 

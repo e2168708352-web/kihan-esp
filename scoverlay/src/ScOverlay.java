@@ -26,7 +26,7 @@ public class ScOverlay {
     static final long MIN_FRAME_MS = 8;   // 最多 125fps，防 CPU 打满
     static final long CLEAR_INTERVAL_MS = 500;  // 「本帧没有 A 行」时主动清屏的节流
 
-    static Class<?> SCls, TCls;
+    static Class<?> TCls;
     static Object sc, tx;
     static Method mSetLayer, mSetPos, mSetTrusted, mShow, mApply, mHide;
     static Surface surf;
@@ -188,7 +188,7 @@ public class ScOverlay {
         Class<?> S = Class.forName("android.view.SurfaceControl");
         Class<?> B = Class.forName("android.view.SurfaceControl$Builder");
         Class<?> T = Class.forName("android.view.SurfaceControl$Transaction");
-        SCls = S; TCls = T;
+        TCls = T;
 
         if (!readScreenSize()) {
             // 兜底：不写死具体机型，用通用竖屏比例并在日志里明确警告

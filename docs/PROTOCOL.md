@@ -2,7 +2,7 @@
 
 生产者 → 悬浮窗。**单向 UDP**，无握手、无重传、无 ACK。
 
-> v2 起生产者是进程外守护 `espd`（`process_vm_readv` 只读内存），不再是游戏进程里的 gadget 脚本。帧格式、端口、字段**一字不改**，所以悬浮窗绘制代码零改动。旧生产者见 [LEGACY-gadget.md](LEGACY-gadget.md)。
+> 生产者是进程外守护 `espd`（`process_vm_readv` 只读内存），不是游戏进程里的脚本。帧格式、字段保持不变。
 
 ```
 目标: 127.0.0.1:29000   (UDP，端口来自 espd.conf 的 port=)
@@ -84,7 +84,8 @@ v2 用 `/data/local/tmp/.esp/status.json` 取代旧的 `.dh`，**不写游戏目
 - `version` espd 版本（与 `module.prop` 的 version 同主次版本）
 - `domain` 必须是 `u:r:ksu:s0`；掉到 `u:r:shell:s0` 就读不到 app 内存
 
-旧 `.dh`（`/data/user/0/com.tencent.KiHan/files/.dh`，`t=/mat=/ent=/tk=/pvp=/g=`）只在旧架构里由 gadget 写，v2 完全不碰。
+历史注记：旧架构曾用 `/data/user/0/<pkg>/files/.dh`（`t=/mat=/ent=/tk=/pvp=/g=`）传递状态，
+v2 用上面的 `status.json` 取代，**不写游戏目录任何文件**。
 
 ## 兼容性注意
 

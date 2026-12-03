@@ -52,19 +52,17 @@
 刷模块的路径也一样：`service.d → supervisor → espd daemon + scoverlay-watch`，开机即自管，两条路径都由同一份 `espd.conf` 驱动。
 **当前方案不依赖任何 APK**：不需要安装 `com.sys.deskhelper`，悬浮窗由 `scoverlay.dex` 通过 `app_process` 直接创建。
 
-> 旧架构已归档、不再维护：Frida gadget 注入见 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)；APK 悬浮窗（`com.sys.deskhelper`）仅作为历史基线保留在 `legacy/overlay/`。当前部署脚本会主动停掉残留的旧 APK 悬浮窗。
+> 旧架构（Frida gadget 注入 / APK 悬浮窗）已从仓库整体移除，只在 git 历史里可查（v2.0 之前的提交）。
 
 ## 目录
 
 ```
-build.ps1             ★ 一键构建：espd + scoverlay.dex + 模块 zip（3.8s，零下载）
-scoverlay/            ★ 当前方案：SurfaceControl 悬浮窗源码 / 构建脚本 / 脚本 / ACE 分析（无 APK）
-esp/                  参考实现 esp.js（旧脚本，保留作逻辑参考/未来 qjs 复用）
+build.ps1             ★ 一键构建：espd + scoverlay.dex + 模块 zip（约 4s，零下载）
+scoverlay/            ★ 悬浮窗：SurfaceControl 源码 / 构建脚本 / 运行脚本 / ACE 分析（无 APK）
 module/               刷机模块：module.prop、service.d 启动器、bin/（espd + scoverlay.dex + 看护脚本）、build 脚本
-legacy/overlay/       【历史】旧 APK 悬浮窗源码（smali）+ 构建脚本，非当前方案
 tools/espd/           espd 源码（vm / scan / project / udp / main）+ NDK 构建脚本
-tools/                其他历史工具（部署/热更新/gadget 拉取/实验性注入器，legacy）
-docs/                 协议、偏移表、部署、加固、模块方案、旧架构归档
+tools/                真机探测脚本（probe-corlos17.sh）
+docs/                 协议、偏移表、部署、加固、模块方案、外部研究索引
 ```
 
 ## 快速开始
@@ -87,7 +85,7 @@ powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1       # 悬浮窗�
 powershell -ExecutionPolicy Bypass -File module\build-module.ps1   # 打包刷机模块 → dist\esp_local-module.zip
 ```
 
-> 模块包**只含 daemon + `scoverlay.dex` + 脚本**（约 42KB），不再需要 `esp.apk`。
+> 模块包**只含 daemon + `scoverlay.dex` + 脚本**（约 44KB），不含任何 APK。
 > 打包时会校验：dex 是否最新、sh 脚本是否被 CRLF 污染、清单是否齐全。
 >
 > ⚠️ 改这些 `.ps1` 后请保持 **UTF-8 BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8
@@ -175,7 +173,7 @@ adb push module\bin\espd_boot.sh /data/local/tmp/
 adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 ```
 
-脚本会自检 root、起 supervisor、装 desk、打印状态。完整流程与判断方法见 [docs/TEMP-ROOT.md](docs/TEMP-ROOT.md)。
+脚本会自检 root、起 supervisor、打印状态。完整流程与判断方法见 [docs/TEMP-ROOT.md](docs/TEMP-ROOT.md)。
 
 ## 文档
 
@@ -188,8 +186,6 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 - [docs/HARDENING.md](docs/HARDENING.md) — 暴露面分析与加固方向
 - [docs/SECURITY-ASSESSMENT.md](docs/SECURITY-ASSESSMENT.md) — 对抗反作弊的安全性量化评估（逐项打分）
 - [SECURITY.md](SECURITY.md) — 唯一官方分发入口、构建校验、非官方渠道声明、访问范围
-- [docs/REPORT-DRAFTS.md](docs/REPORT-DRAFTS.md) — 巡查记录与举报草稿（内部）
-- [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md) — 旧注入架构归档（已弃用）
 - [docs/research/](docs/research/) — 外部公开研究材料索引（ACE/anogs/同类游戏对照）
 - [scoverlay/docs/ACE-分析与加固.md](scoverlay/docs/ACE-分析与加固.md) — 本项目对 ACE 四条铁证的分析（最新）
 
@@ -198,7 +194,7 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 - `espd.conf` 里的 `fov/near/far` 与相机朝向读取仍需真机校准；未在实机对局中完整验证过。
 - 悬浮窗**只在游戏进程存活期间存在**：`scoverlay-watch.sh` 每 5s 复核，游戏退出即摘掉图层与 `app_process`（非对局期间无图层可查，这是刻意的加固取舍）。重开游戏后最多 5s 出线。
 - 当前只对局内出线（依赖 `PVPStatis`）；练习场/PVE 的「离相机最近=自己」兜底尚未在 espd 里实现，见 [docs/OFFSETS.md](docs/OFFSETS.md)。
-- 敌人技能 CD 倒计时：替身 CD 已在旧脚本实现，espd 版本待补。
+- 敌人技能 CD 倒计时：替身 CD 在 v1 脚本里实现过（已随旧架构移除），espd 版本待补。
 - 投影不用 `worldToCameraMatrix_Injected`（这套渲染管线下返回近似单位矩阵的假值），改用相机 Transform 自建视图矩阵。
 - 这是持续对抗，客户端零痕迹不等于零风险；服务端行为模型永远存在。加固思路见 [docs/HARDENING.md](docs/HARDENING.md)。
 

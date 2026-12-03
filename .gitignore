@@ -1,17 +1,19 @@
 # 构建产物
 /dist/
 *.zip
-module/esp/libhw.so
-module/esp/libhw.so.gz
-module/esp/esp.apk
-module/esp/esp.js
-module/esp/libhw.config
-legacy/overlay/build/
 
 # 预编译二进制：自 v2.0.0 起只随 GitHub Releases 发布，不提交主分支
 module/bin/espd-arm64
 module/bin/espd-arm
-legacy/overlay/dist/*.apk
+module/bin/scoverlay.dex
+*.dex
+tools/espd/dist/
+tools/espd/*.o
+tools/espd/*.exe
+
+# ScOverlay 编译产物（用 scoverlay\build.ps1 生成）
+scoverlay/dist/
+scoverlay/build/
 
 # 调试残留
 *.log
@@ -21,34 +23,11 @@ esp*.txt
 *.bak[0-9]*
 *.original
 *.built
+*.idsig
 
-# 工具
+# 工具/IDE
 .vs/
 .vscode/
 .idea/
 *.user
 *.suo
-
-# gadget 二进制（旧架构，已弃用；用 tools\fetch-gadget.ps1 获取）
-esp/libhw.so.gz
-esp/libhw.so
-
-# 构建期生成
-legacy/overlay/debug.keystore
-*.idsig
-
-# apktool / 重打包中间产物（体积大、可重新下载）
-legacy/overlay/apktool.jar
-tools/apktool.jar
-legacy/overlay/build_test/
-legacy/overlay/build_*/
-*.dex
-
-# espd 编译产物（用 tools\espd\build.ps1 生成）
-tools/espd/dist/
-tools/espd/*.o
-tools/espd/*.exe
-
-# ScOverlay 编译产物（用 scoverlay\build.ps1 生成）
-scoverlay/dist/
-scoverlay/build/
