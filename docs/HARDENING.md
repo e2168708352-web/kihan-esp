@@ -60,8 +60,11 @@ espd 跨进程读其他 app      elf_ok=1  tracerpid=0
    对局中服务被系统回收也会自动恢复（15s 节流）。
 2. **包名/图标伪装成系统组件**（如 `com.android.systemui.overlay` 之类），用 release key 签名。改动小，收益中。
 3. **不用 APK**：espd 直接用 `SurfaceControl` 建 overlay（root 有 `ACCESS_SURFACE_FLINGER`）。没有包名、安装记录、权限声明可查。改造量大（~200 行 native + 输入穿透），收益最高。
+   → **已实现**：`scoverlay/`（`app_process` + `scoverlay.dex`，图层名伪装成 `SurfaceView[随机hex]`）。
+   第 1 条的按需生命周期也随之落在 `module/bin/scoverlay-watch.sh`：游戏在才建窗、退出即摘，
+   非对局期间既无图层也无 `app_process` 进程。综合评分 3 → 9（见 [`scoverlay/docs/ACE-分析与加固.md`](../scoverlay/docs/ACE-分析与加固.md)）。
 
-做 1+2 可把悬浮窗风险从「高危」降到「中低」；做到 3 基本消失。
+做 1+2 可把悬浮窗风险从「高危」降到「中低」；做到 3 基本消失——**本项目已走到 3**。
 
 ### 残留 2：root 环境
 

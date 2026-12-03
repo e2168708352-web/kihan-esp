@@ -44,10 +44,12 @@
         └─ 发 UDP 127.0.0.1:29000（帧格式一字不改）
         ↓
 [ScOverlay]              app_process + SurfaceControl 画线：无 APK、无包名、无签名、无权限声明
-                         （跑在 u:r:ksu:s0，图层名 SurfaceView[随机hex]，搜 esp 命中 0）
+                         （跑在 u:r:ksu:s0，图层名 SurfaceView[随机hex]，搜 esp 命中 0；
+                           由 scoverlay-watch 托管：游戏在才建窗，退出即摘）
 ```
 
 一键启动：`sh ~/espd-all.sh`（Termux，临时 root 专用）。无 post-fs-data、无 zygote 重启、无 pkill qsguard、无 mount、无 reboot。
+刷模块的路径也一样：`service.d → supervisor → espd daemon + scoverlay-watch`，开机即自管，两条路径都由同一份 `espd.conf` 驱动。
 **当前方案不依赖任何 APK**：不需要安装 `com.sys.deskhelper`，悬浮窗由 `scoverlay.dex` 通过 `app_process` 直接创建。
 
 > 旧架构已归档、不再维护：Frida gadget 注入见 [docs/LEGACY-gadget.md](docs/LEGACY-gadget.md)；APK 悬浮窗（`com.sys.deskhelper`）仅作为历史基线保留在 `legacy/overlay/`。当前部署脚本会主动停掉残留的旧 APK 悬浮窗。
@@ -55,9 +57,10 @@
 ## 目录
 
 ```
-scoverlay/             ★ 当前方案：SurfaceControl 悬浮窗源码 / 构建脚本 / 脚本 / ACE 分析（无 APK）
+build.ps1             ★ 一键构建：espd + scoverlay.dex + 模块 zip（3.8s，零下载）
+scoverlay/            ★ 当前方案：SurfaceControl 悬浮窗源码 / 构建脚本 / 脚本 / ACE 分析（无 APK）
 esp/                  参考实现 esp.js（旧脚本，保留作逻辑参考/未来 qjs 复用）
-module/               刷机模块：module.prop、service.d 启动器、bin/espd 二进制+脚本、build 脚本
+module/               刷机模块：module.prop、service.d 启动器、bin/（espd + scoverlay.dex + 看护脚本）、build 脚本
 legacy/overlay/       【历史】旧 APK 悬浮窗源码（smali）+ 构建脚本，非当前方案
 tools/espd/           espd 源码（vm / scan / project / udp / main）+ NDK 构建脚本
 tools/                其他历史工具（部署/热更新/gadget 拉取/实验性注入器，legacy）
@@ -74,17 +77,21 @@ docs/                 协议、偏移表、部署、加固、模块方案、旧�
 ### 第一步：构建
 
 ```powershell
-# espd 守护进程（本地 NDK，零下载）
+# 一键（推荐）：espd → scoverlay.dex → 模块 zip，最后打印三个产物的 sha256
 $env:ANDROID_HOME='D:\iOS_Dev_Workspace\SDKs\android-sdk'
-powershell -ExecutionPolicy Bypass -File tools\espd\build.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1
 
-# 悬浮窗（无 APK；输出 scoverlay\dist\scoverlay.dex）
-powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1
-
-# 可选：打包刷机模块
-powershell -ExecutionPolicy Bypass -File module\build-module.ps1
-#   → dist\esp_local-module.zip
+# 或分步
+powershell -ExecutionPolicy Bypass -File tools\espd\build.ps1      # espd 守护进程（本地 NDK，零下载）
+powershell -ExecutionPolicy Bypass -File scoverlay\build.ps1       # 悬浮窗（无 APK；→ scoverlay\dist\scoverlay.dex）
+powershell -ExecutionPolicy Bypass -File module\build-module.ps1   # 打包刷机模块 → dist\esp_local-module.zip
 ```
+
+> 模块包**只含 daemon + `scoverlay.dex` + 脚本**（约 42KB），不再需要 `esp.apk`。
+> 打包时会校验：dex 是否最新、sh 脚本是否被 CRLF 污染、清单是否齐全。
+>
+> ⚠️ 改这些 `.ps1` 后请保持 **UTF-8 BOM**：Windows PowerShell 5.1 对无 BOM 的 UTF-8
+> 按 ANSI 解码，中文注释会吃掉引号变成 `ParserError`（CI 有专门检查）。
 
 ### 第二步：真机校准（必做）
 
@@ -172,6 +179,7 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 
 ## 文档
 
+- [CHANGELOG.md](CHANGELOG.md) — 变更记录（v2.1 起）
 - [docs/MODULE.md](docs/MODULE.md) — 模块方案、启动链路、espd 四个模式（主线）
 - [docs/TEMP-ROOT.md](docs/TEMP-ROOT.md) — 临时 root 的部署流程（重启后如何恢复）
 - [docs/PROTOCOL.md](docs/PROTOCOL.md) — UDP 帧格式
@@ -188,6 +196,7 @@ adb shell 'su -c "sh /data/local/tmp/espd_boot.sh"'
 ## 已知限制
 
 - `espd.conf` 里的 `fov/near/far` 与相机朝向读取仍需真机校准；未在实机对局中完整验证过。
+- 悬浮窗**只在游戏进程存活期间存在**：`scoverlay-watch.sh` 每 5s 复核，游戏退出即摘掉图层与 `app_process`（非对局期间无图层可查，这是刻意的加固取舍）。重开游戏后最多 5s 出线。
 - 当前只对局内出线（依赖 `PVPStatis`）；练习场/PVE 的「离相机最近=自己」兜底尚未在 espd 里实现，见 [docs/OFFSETS.md](docs/OFFSETS.md)。
 - 敌人技能 CD 倒计时：替身 CD 已在旧脚本实现，espd 版本待补。
 - 投影不用 `worldToCameraMatrix_Injected`（这套渲染管线下返回近似单位矩阵的假值），改用相机 Transform 自建视图矩阵。

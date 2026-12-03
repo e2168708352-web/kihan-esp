@@ -51,4 +51,4 @@ tools/espd/*.exe
 
 # ScOverlay 编译产物（用 scoverlay\build.ps1 生成）
 scoverlay/dist/
-sclegacy/overlay/build/
+scoverlay/build/

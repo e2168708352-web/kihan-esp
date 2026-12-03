@@ -1,4 +1,4 @@
-<#
+﻿<#
   update-esp-js.ps1 — 热更新设备上的 esp.js
 
   用法：

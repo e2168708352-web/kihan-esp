@@ -1,4 +1,4 @@
-<#
+﻿<#
   build.ps1 — 编译 ScOverlay（纯 SurfaceControl 悬浮窗，无 APK）
 
   产物：dist/scoverlay.dex

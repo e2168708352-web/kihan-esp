@@ -66,10 +66,16 @@ if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
 New-Item -ItemType Directory -Force $dst | Out-Null
 Copy-Item (Join-Path $here 'smali\com\lcs\esp\*.smali') $dst
 
-# 保证脚本资产是最新的
+# 保证脚本资产是最新的。
+# 仓库里 esp.js 只存一份（esp/esp.js）：legacy 曾经各存一份 28KB 副本，
+# 两份内容完全一致，改其中一份不会有任何报错，只会让打包出的 APK 行为对不上。
+$repoRoot = Split-Path $repo -Parent
 $assetJs = Join-Path $here 'assets\esp.js'
+if (!(Test-Path $assetJs)) { $assetJs = Join-Path $repoRoot 'esp\esp.js' }
 if (Test-Path $assetJs) {
   Copy-Item $assetJs (Join-Path $dec 'assets\esp.js') -Force
+} else {
+  Write-Warning "找不到 esp.js（$assetJs），APK 里会保留基线里的旧脚本"
 }
 
 # ---------- 品牌：名称与图标与模块 Sync Helper 同步 ----------

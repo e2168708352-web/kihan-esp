@@ -1,4 +1,4 @@
-<#
+﻿<#
   deploy.ps1 — 手动部署 payload 到设备（不刷模块，也不需要重启）
 
   用法：
@@ -27,7 +27,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $esp  = Join-Path $repo 'esp'
 $gz   = Join-Path $esp 'libhw.so.gz'
-$apk  = Join-Path $repo 'overlay\dist\esp.apk'
+# legacy 基线产物已归档到 legacy/overlay/dist（旧路径 overlay\dist 在仓库根不存在，永远推不上去）
+$apk  = Join-Path $repo 'legacy\overlay\dist\esp.apk'
 $tmp  = Join-Path $env:TEMP 'kihan-esp-deploy'
 
 if (!(Test-Path $Adb)) { throw "找不到 adb：$Adb" }

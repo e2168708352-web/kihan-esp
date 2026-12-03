@@ -30,11 +30,15 @@
 ```
 overlay/
 ├── smali/com/lcs/esp/     反编译+改写后的 smali 源码
-├── assets/                esp.js 副本（已与 esp/esp.js 同步）、libhw.config
+├── assets/                legacy 专用资源（libhw.config、watch.sh）
 ├── AndroidManifest.xml
 ├── build.ps1              apktool 重打包脚本（需要基线 APK）
 └── apktool.yml
 ```
 
-> `assets/esp.js` 曾与 `esp/esp.js` 分叉（差 2 行注释），已于 2026-12-02 同步为同一份。
+> `esp.js` 现在**只保留仓库根的一份**（`esp/esp.js`）。本目录曾有 28KB 完全相同的副本，
+> 两份一起改才不出错、改一份不报错，是纯粹的漂移风险；`build.ps1` 已改为从 `esp/esp.js` 取。
 > 构建需要从 Releases 下载旧 `esp.apk` 作为基线（含 androidx 依赖），仓库不存二进制。
+>
+> 模块打包（`module/build-module.ps1`）只在 `legacy/overlay/dist/esp.apk` 存在时才把它放进 zip，
+> 且 supervisor 仅在缺 `scoverlay.dex` 时才会回退到它。

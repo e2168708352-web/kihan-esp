@@ -2,11 +2,12 @@ name: check
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
 
 jobs:
-  syntax:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,24 +24,40 @@ jobs:
       - name: JS syntax (esp.js, reference impl)
         run: node --check esp/esp.js
 
-      - name: Shell syntax — 当前方案
+      - name: Shell syntax — 全部脚本
         run: |
-          bash -n scoverlay/scripts/espd-all.sh
-          bash -n scoverlay/scripts/ace-selfcheck.sh
+          set -e
+          fail=0
+          while IFS= read -r f; do
+            bash -n "$f" || { echo "syntax error: $f"; fail=1; }
+          done < <(git ls-files '*.sh')
+          exit $fail
 
-      - name: Shell syntax — 模块方案（历史）
+      - name: Shell 脚本必须是 LF（CRLF 在 Android sh 下报 not found）
         run: |
-          bash -n module/service.d/97_espd.sh
-          bash -n module/bin/espd-supervisor.sh
-          bash -n module/bin/desk-watch.sh
-          bash -n module/bin/espd_boot.sh
-          bash -n legacy/overlay/assets/watch.sh
+          bad=$(git ls-files '*.sh' | xargs -r grep -lI $'\r' || true)
+          if [ -n "$bad" ]; then echo "CRLF found:"; echo "$bad"; exit 1; fi
 
-      - name: ScOverlay 可编译（javac 语法与类型检查）
+      - name: PowerShell 脚本必须带 UTF-8 BOM
+        run: |
+          # Windows PowerShell 5.1 无 BOM 时按 ANSI 读取 UTF-8 源码，
+          # 中文注释会吃掉引号 → 直接 ParserError（scoverlay\build.ps1 曾因此完全跑不起来）。
+          fail=0
+          while IFS= read -r f; do
+            head -c 3 "$f" | od -An -tx1 | tr -d ' \n' | grep -qi '^efbbbf$' || {
+              echo "missing UTF-8 BOM: $f"; fail=1; }
+          done < <(git ls-files '*.ps1')
+          exit $fail
+
+      - name: shellcheck（仅 error 级，Android toybox 差异不误杀）
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          git ls-files '*.sh' | xargs -r shellcheck -S error
+
+      - name: ScOverlay 源码契约（防大范围误改）
         run: |
           # 用 stub 的 android.jar 无法提供 SurfaceControl 等类，
-          # 所以只做最小验证：确认源码不是空、包名与入口类正确、
-          # 关键反射 API 字符串仍存在（防大范围误改）。
+          # 所以这里只做结构性验证：源码非空、包名/入口类正确、关键反射 API 仍在。
           test -s scoverlay/src/ScOverlay.java
           grep -q '^package com.esp;' scoverlay/src/ScOverlay.java
           grep -q 'public class ScOverlay' scoverlay/src/ScOverlay.java
@@ -52,14 +69,9 @@ jobs:
               echo "missing API reference: $api"; exit 1; }
           done
 
-      - name: ScOverlay 构建脚本存在
-        run: test -s scoverlay/build.ps1
-
       - name: 配置项自洽（端口/屏幕兜底不得硬编码在脚本里）
         run: |
-          # port 必须来自 espd.conf
           grep -q '^port=' module/bin/espd.conf
-          # 脚本里不得出现硬编码端口十进制/十六进制字面量检测
           if grep -qE "grep -c ':7148'" scoverlay/scripts/espd-all.sh; then
             echo "espd-all.sh still hardcodes :7148"; exit 1
           fi
@@ -68,6 +80,9 @@ jobs:
             echo "ScOverlay 兜底尺寸与约定不一致（应为 1080x2400）"; exit 1; }
           grep -q '1080x2400' module/bin/espd.conf || {
             echo "espd.conf 未见 1080x2400 兜底说明"; exit 1; }
+          # 悬浮窗端口必须来自 conf（否则 daemon 改端口后静默画不出线）
+          grep -q 'readPortFromConf' scoverlay/src/ScOverlay.java || {
+            echo "ScOverlay 未从 espd.conf 读 port"; exit 1; }
 
       - name: README 相对链接存在
         run: |
@@ -81,7 +96,7 @@ jobs:
           for f in module/module.prop module/service.d/97_espd.sh \
                    module/bin/espd-supervisor.sh \
                    module/bin/espd.conf module/bin/espd_boot.sh \
-                   module/bin/desk-watch.sh \
+                   module/bin/desk-watch.sh module/bin/scoverlay-watch.sh \
                    docs/TEMP-ROOT.md docs/SECURITY-ASSESSMENT.md \
                    module/META-INF/com/google/android/update-binary \
                    scoverlay/src/ScOverlay.java scoverlay/build.ps1 \
@@ -93,8 +108,60 @@ jobs:
           test ! -e module/service.d/97_esp_module.sh || { echo "legacy keeper still present"; exit 1; }
           test ! -e module/post-fs-data.sh || { echo "legacy post-fs-data still present"; exit 1; }
 
+      - name: 模块启动链路自洽（自启必须同时管 daemon 和悬浮窗）
+        run: |
+          # service.d → supervisor：supervisor 必须能拉起 scoverlay-watch，
+          # 否则「刷模块后开游戏没线」这个故障会静默回归。
+          grep -q 'scoverlay-watch.sh' module/bin/espd-supervisor.sh || {
+            echo "supervisor 未托管 scoverlay-watch"; exit 1; }
+          grep -q 'com.esp.ScOverlay' module/bin/scoverlay-watch.sh || {
+            echo "scoverlay-watch 未启动 ScOverlay"; exit 1; }
+          grep -q 'scoverlay.dex' module/build-module.ps1 || {
+            echo "打包脚本未包含 scoverlay.dex"; exit 1; }
+
       - name: 主分支不含预编译二进制
         run: |
           test ! -e module/bin/espd-arm64 || { echo "espd-arm64 should not be committed (publish via Releases)"; exit 1; }
+          test ! -e module/bin/scoverlay.dex || { echo "scoverlay.dex should not be committed"; exit 1; }
           test ! -e legacy/overlay/dist/esp.apk || { echo "esp.apk should not be committed (publish via Releases)"; exit 1; }
           test ! -e scoverlay/dist/scoverlay.dex || { echo "scoverlay.dex should not be committed"; exit 1; }
+
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 交叉编译与主机编译（espd 源码必须零警告通过 -Wall -Wextra）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu
+          set -e
+          SRC="tools/espd/main.c tools/espd/vm.c tools/espd/scan.c tools/espd/util.c tools/espd/project.c tools/espd/udp.c"
+
+          echo '--- host x86_64 ---'
+          gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter \
+              -o /tmp/espd-host $SRC -lm
+
+          echo '--- aarch64-linux-gnu ---'
+          aarch64-linux-gnu-gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter \
+              -o /tmp/espd-arm64 $SRC -lm
+          file /tmp/espd-arm64
+
+      - name: 投影数学自测（纯 CPU，不需要设备）
+        run: /tmp/espd-host selftest
+
+      - name: 静态分析（gcc -fanalyzer）
+        run: |
+          set -e
+          mkdir -p /tmp/an
+          : > /tmp/analyzer.txt
+          for f in tools/espd/main.c tools/espd/scan.c tools/espd/vm.c \
+                   tools/espd/util.c tools/espd/project.c tools/espd/udp.c; do
+            gcc -std=gnu11 -O0 -fanalyzer -Wall -Wextra -Wno-unused-parameter \
+                -c "$f" -o "/tmp/an/$(basename "$f").o" 2>> /tmp/analyzer.txt || true
+          done
+          # 只拦真正的内存类告警；风格提示不阻塞
+          if grep -qE 'double-free|use-after-free|leak of|NULL dereference' /tmp/analyzer.txt; then
+            echo "analyzer found real defects:"; cat /tmp/analyzer.txt; exit 1
+          fi
+          echo "analyzer: no blocking findings"

@@ -1,8 +1,10 @@
 # 模块方案（v2 · 进程外只读）
 
 > [!NOTE]
-> 本文档描述「刷机模块」方案，其中悬浮窗为旧 APK（`com.sys.deskhelper`），属历史路线。
-> 当前推荐方案见 [`scoverlay/`](../scoverlay/README.md)——**无 APK**，悬浮窗由 `scoverlay.dex` + `app_process` 创建。
+> 本文档描述「刷机模块」方案。悬浮窗**已换为 ScOverlay**（`scoverlay.dex` + `app_process`，
+> 无 APK / 无包名 / 无权限声明），见 [`scoverlay/`](../scoverlay/README.md)。
+> 旧 APK（`com.sys.deskhelper`）只作为 legacy 兜底：仅当模块里没有 `scoverlay.dex` 时
+> supervisor 才会退回 APK 路线。
 
 从「对抗 secureguard 的战争机器」退化成「一个开机启动器 + 一个只读进程」。
 
@@ -26,34 +28,43 @@ app pidof espd-arm64    空
 
 ```
 esp_local/
-├── module.prop                 v2.0，去掉 Zygisk 依赖描述
+├── module.prop                 v2.1，去掉 Zygisk 依赖描述
 ├── service.d/
 │   └── 97_espd.sh              唯一入口，nohup 起 supervisor 后立刻返回
 ├── bin/
-│   ├── espd-arm64              31,888 B，进程外只读 daemon
-│   ├── espd-supervisor.sh      单例 + 退避 5→15→60s + 日志轮转 + 悬浮窗保活
-│   └── espd.conf               配置模板（类/字段名、投影校准）
-└── esp/
-    └── esp.apk                 悬浮窗，UDP 绘制零改动
+│   ├── espd-arm64              进程外只读 daemon（~39KB，NDK 28.2 编）
+│   ├── espd-supervisor.sh      单例 + 退避 5→15→60s + 日志轮转 + 悬浮窗托管
+│   ├── scoverlay-watch.sh      悬浮窗按需生命周期：游戏在才建窗、退出销毁
+│   ├── scoverlay.dex           悬浮窗本体（SurfaceControl，无 APK）
+│   ├── desk-watch.sh           legacy：旧 APK 前台服务的开关（仅兜底路径用）
+│   ├── espd_boot.sh            临时 root 下的一键恢复脚本
+│   └── espd.conf               配置模板（类/字段名、投影校准、端口）
+└── esp/                        【可选】legacy esp.apk，只有在没有 scoverlay.dex 时才被使用
 ```
 
-**删掉**：`post-fs-data.sh`、`service.sh.fallback`、`97_esp_module.sh`（旧 keeper）、`esp/libhw.so.gz`（14.7MB gadget）、`esp/libhw.config`、`ZygiskFrida` 配置、`watch.sh` 的 reload 双写。
-
-模块 zip：17,383,011 B → **2,796,531 B**（瘦身 84%）。
+**模块 zip 已不含 APK**：`dist/esp_local-module.zip` 约 42KB（daemon + dex + 脚本），
+历史上带 gadget 的版本是 17MB。
 
 ## 启动链路（没有时序，所以没有时序问题）
 
 ```
 init → ksud (late_start)
-     → sh 97_espd.sh                    [ksu 域，立即返回]
-        → nohup espd-supervisor.sh &    [ksu 域]
-           → espd-arm64 daemon          [ksu 域，唯一常驻进程]
-              ├─ 每 33ms 找 com.tencent.KiHan
-              ├─ 出现 → 扫描 il2cpp 类 → 读 actor → 投影 → UDP :29000
+     → sh 97_espd.sh                     [ksu 域，立即返回]
+        → setsid espd-supervisor.sh      [ksu 域]
+           ├─ 拷 espd.conf（已存在不覆盖）
+           ├─ 起 scoverlay-watch.sh      [ksu 域]：游戏在 → app_process + scoverlay.dex
+           │                                        游戏退 → 摘掉 overlay 进程
+           └─ espd-arm64 daemon          [ksu 域，唯一常驻 daemon]
+              ├─ 每 33ms 找 <pkg>（来自 espd.conf）
+              ├─ 出现 → 扫描 il2cpp 类 → 读 actor → 投影 → UDP :<port>
               └─ 退出 → supervisor 5/15/60s 退避重启
 ```
 
 对比旧链路 `post-fs-data → pkill qsguard ×12 → zygiskd → 抢时序 → zygote → …`：新链路**没有任何一步依赖另一个进程的启动顺序**，所以不再需要 post-fs-data、pkill、mount bind、`ctl.restart zygote`、zygisksu、zygiskfrida、重启手机。
+
+> **v3 修掉的缺口**：v2 的 supervisor 只装 APK、不管 ScOverlay，于是「刷模块 → 开机自启」这条路
+> 只有 daemon 在跑、没有任何东西画线（必须手工跑 `espd-all.sh`）。现在 supervisor 直接托管
+> `scoverlay-watch.sh`，两条启动路径（service.d 自启 / 临时 root 脚本）行为一致。
 
 ## espd 的四个模式
 
@@ -92,9 +103,19 @@ espd daemon --dir /data/local/tmp/.esp
 
 > 重要环境坑：内联 `su -c '...'` 会掉到 `u:r:shell:s0`（读不到 app 内存、`/data/adb` 也进不去）。本模块所有 root 操作都在脚本文件里跑，保持在 `u:r:ksu:s0`。
 
-## 悬浮窗 APK 的安装
+## 悬浮窗（ScOverlay，按需生命周期）
 
-supervisor 里保留 `pm install -r -g` 5 次重试 + 10s 间隔——冷启动阶段 pm service 还没起来（旧日志里 `Can't find service: package`，第 3 次才成功），这段逻辑别删。
+- **当前路径**：`scoverlay-watch.sh` 每 5s 检查一次 `espd.conf` 里的 `pkg=` 进程是否在跑。
+  在 → `app_process64 -Djava.class.path=<dex> com.esp.ScOverlay`；退出 → SIGTERM（3s 不退再 -9）。
+  图层随进程销毁，非对局期间既没有常驻图层也没有常驻 `app_process`，暴露面归零
+  （对应 `docs/HARDENING.md` 第三节「只在游戏前台建窗，退出销毁」，3→6 档）。
+- **判活必须看 cmdline**：`pidof app_process64` 会命中系统自己的 app_process 进程，
+  只比进程名会永远认为「已经起了」，一次都不会启动。
+- **端口**从 `espd.conf` 的 `port=` 读，ScOverlay 与 espd 共用同一份配置，
+  改端口不用改代码。
+- **legacy APK 兜底**：仅当模块里没有 `scoverlay.dex` 时才走 APK 路线
+  （`pm install -r -g` 5 次重试 + 10s 间隔——冷启动阶段 pm service 还没起来，
+  旧日志里 `Can't find service: package`，第 3 次才成功，这段逻辑别删）。
 
 ## 生命周期
 
@@ -112,15 +133,18 @@ supervisor 里保留 `pm install -r -g` 5 次重试 + 10s 间隔——冷启动�
 
 ```sh
 # 停（不用重启，不用删模块）
-kill $(pidof espd-arm64); kill $(pidof -x espd-supervisor.sh)
+kill $(cat /data/local/tmp/.esp/supervisor.pid)
+kill $(cat /data/local/tmp/.esp/scoverlay-watch.pid)
+kill $(pidof espd-arm64); kill $(pidof app_process64)
 
 # 停用模块
 touch /data/adb/modules/esp_local/disable
 
 # 完整卸载
 rm -rf /data/adb/modules/esp_local
-pm uninstall com.sys.deskhelper
 rm -rf /data/local/tmp/.esp
+# 只有走过 legacy APK 路线的设备才需要下面这行（ScOverlay 方案没有安装记录）
+pm uninstall com.sys.deskhelper 2>/dev/null
 ```
 
 回滚旧架构：`git checkout <旧 commit> -- module/ esp/ docs/` 重新打包（旧流程见 `docs/LEGACY-gadget.md`）。

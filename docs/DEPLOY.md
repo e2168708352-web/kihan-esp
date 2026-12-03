@@ -41,19 +41,23 @@ $adb='D:\iOS_Dev_Workspace\SDKs\android-sdk\platform-tools\adb.exe'
 /data/adb/modules/esp_local/
   module.prop
   service.d/97_espd.sh          开机入口
-  bin/espd-arm64                ~31KB 二进制
+  bin/espd-arm64                只读 daemon（NDK 交叉编译）
   bin/espd-supervisor.sh        守护外壳
+  bin/scoverlay-watch.sh        悬浮窗按需生命周期
+  bin/scoverlay.dex             悬浮窗本体（SurfaceControl，无 APK）
   bin/espd.conf                 配置模板
-  esp/esp.apk                   悬浮窗
+  esp/esp.apk                   【可选】legacy，仅缺 scoverlay.dex 时使用
 
 /data/local/tmp/.esp/
   espd.conf                     首次从模块拷贝，升级不覆盖
   espd.log                      日志（256KB 轮转）
   status.json                   每 30 帧原子写的状态
   espd.lock                     单实例锁
+  scoverlay-watch.pid           悬浮窗看护进程
 ```
 
-服务进程：`espd-arm64`（唯一常驻）、`espd-supervisor.sh`（shell 守护），均运行在 `u:r:ksu:s0`。
+服务进程：`espd-arm64`（常驻 daemon）、`espd-supervisor.sh`（shell 守护）、
+`app_process64 com.esp.ScOverlay`（仅游戏运行期间存在），均运行在 `u:r:ksu:s0`。
 
 ## 四、无游戏也能跑的诊断（关键：用脚本文件，不内联 su）
 

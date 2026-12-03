@@ -130,8 +130,11 @@ d8 --lib android.jar --output dist `
 ### 部署
 
 ```sh
-adb push build/classes.dex /data/local/tmp/scoverlay.dex
+adb push dist/scoverlay.dex /data/local/tmp/scoverlay.dex
 ```
+
+> 端口不写死：启动时读 `espd.conf` 的 `port=`（`-Dsco.conf` 可指定另一份），
+> 与 espd 共用同一个值。以前两边各自硬编码 29000，改端口就静默画不出线。
 
 ### 启动
 
@@ -163,6 +166,8 @@ su -c "setsid nohup /system/bin/app_process64 \
 - 竖屏/横屏切换未处理（游戏内一般锁定方向）
 - 图层 `z=Integer.MAX_VALUE` 是唯一异常点，部分系统浮层也用这个值，不显眼但非零风险
 - **不影响四类封号铁证**：不改 APK、不重签、不 hook、不碰 libanort
+- 进程的**生命周期由模块脚本托管**（`module/bin/scoverlay-watch.sh`）：游戏在才起、退出即摘。
+  单独手工 `app_process` 起的实例不会被它接管 —— 需要常驻就自己保证，或改用模块链路。
 
 ## 与 `corlos17-adapt` 分支的关系
 

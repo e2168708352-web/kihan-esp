@@ -84,29 +84,55 @@ if [ ! -f "$DIR/espd.conf" ] && [ -f "$CONF" ]; then
   log "wrote espd.conf"
 fi
 
-# ---------- 悬浮窗 APK ----------
-if ! pm list packages 2>/dev/null | grep -q "package:$OVERLAY"; then
-  i=0
-  while [ $i -lt 5 ]; do
-    log "install overlay try=$i"
-    if pm install -r -g "$MOD/esp/esp.apk" >>"$LOG" 2>&1; then break; fi
-    i=$((i+1))
-    sleep 10
-  done
-fi
-
-# ---------- 悬浮窗按需生命周期 ----------
-# 由独立 watchdog 管理：游戏在才起服务，游戏退出主动停掉，
-# 把 SYSTEM_ALERT_WINDOW 的暴露窗口压到仅对局期间。
-DW=$MOD/bin/desk-watch.sh
-if [ -f "$DW" ]; then
-  chmod 755 "$DW" 2>/dev/null
+# ---------- 后台拉起工具 ----------
+# App 通过 su -c 调用本脚本时，su 会话结束会连带回收子进程；
+# setsid 让子进程成为独立会话首进程（父进程变 init），nohup 只是兜底。
+spawn_bg() {
   if command -v setsid >/dev/null 2>&1; then
-    setsid sh "$DW" </dev/null >/dev/null 2>&1 &
+    setsid "$@" </dev/null >/dev/null 2>&1 &
   else
-    nohup sh "$DW" </dev/null >/dev/null 2>&1 &
+    nohup "$@" </dev/null >/dev/null 2>&1 &
   fi
-  log "desk-watch started"
+}
+
+# ---------- 悬浮窗：ScOverlay 优先，legacy APK 仅兜底 ----------
+# 当前方案是 SurfaceControl（无 APK / 无包名 / 无权限声明）。
+# 这里必须能自己把 ScOverlay 拉起来，否则「刷模块 + service.d 自启」这条路
+# 只有 daemon 在跑、没人画线，用户还得手工执行 espd-all.sh。
+DEX=$DIR/scoverlay.dex
+[ -f "$DEX" ] || DEX=$MOD/bin/scoverlay.dex
+SW=$MOD/bin/scoverlay-watch.sh
+
+if [ -f "$DEX" ]; then
+  log "overlay: surfacecontrol ($DEX)"
+  if [ -f "$SW" ]; then
+    chmod 755 "$SW" 2>/dev/null
+    spawn_bg sh "$SW" "$MOD"
+    log "scoverlay-watch started"
+  else
+    log "WARN: 缺少 $SW —— ScOverlay 不会自启"
+  fi
+else
+  # 旧 APK 方案（仅兼容历史部署，评分 3/10，新设备不要走这条）
+  if [ -f "$MOD/esp/esp.apk" ]; then
+    if ! pm list packages 2>/dev/null | grep -q "package:$OVERLAY"; then
+      i=0
+      while [ $i -lt 5 ]; do
+        log "install legacy overlay try=$i"
+        if pm install -r -g "$MOD/esp/esp.apk" >>"$LOG" 2>&1; then break; fi
+        i=$((i+1))
+        sleep 10
+      done
+    fi
+    DW=$MOD/bin/desk-watch.sh
+    if [ -f "$DW" ]; then
+      chmod 755 "$DW" 2>/dev/null
+      spawn_bg sh "$DW"
+      log "legacy desk-watch started"
+    fi
+  else
+    log "WARN: 既无 scoverlay.dex 也无 esp.apk —— 只起 daemon，没有悬浮窗"
+  fi
 fi
 
 # ---------- 主循环 ----------

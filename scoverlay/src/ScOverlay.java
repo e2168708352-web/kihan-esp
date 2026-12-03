@@ -19,7 +19,9 @@ import java.util.*;
  *   B7  layer 每 300 帧校验一次存活，失效自动重建
  */
 public class ScOverlay {
-    static final int PORT = 29000;
+    /** 与 espd.conf 的 port= 保持一致；启动时从 conf 覆盖（见 readPortFromConf） */
+    static final int DEFAULT_PORT = 29000;
+    static int PORT = DEFAULT_PORT;
     static final int MAX_TARGETS = 32;
     static final long MIN_FRAME_MS = 8;   // 最多 125fps，防 CPU 打满
 
@@ -28,6 +30,10 @@ public class ScOverlay {
     static Method mSetLayer, mSetPos, mSetTrusted, mShow, mApply, mHide;
     static Surface surf;
     static int W = 0, H = 0;
+
+    // 画笔只建一次：每帧 new Paint/PorterDuffXfermode 会在 30fps 下产生
+    // 每秒近百个短命对象，长期挂机把 GC 压力堆在游戏同进程组里。
+    static android.graphics.Paint pClear, pLine, pDot;
 
     static void p(String s) { System.out.println("[ScOverlay] " + s); }
 
@@ -52,14 +58,44 @@ public class ScOverlay {
         return m;
     }
 
+    /** espd.conf 位置：启动参数 -Dsco.conf 指定，默认与 espd 共用同一份 */
+    static String confPath() {
+        String path = System.getProperty("sco.conf");
+        if (path == null || path.isEmpty()) path = "/data/local/tmp/.esp/espd.conf";
+        return path;
+    }
+
+    /**
+     * 从 espd.conf 读 port（读不到就保持默认 29000）。
+     * daemon 侧的端口同样来自这份 conf，两处硬编码分叉会让「改了端口画不出线」
+     * 变成一个只能靠抓包才能定位的故障。
+     */
+    static int readPortFromConf() {
+        try {
+            java.io.File f = new java.io.File(confPath());
+            if (!f.canRead()) return 0;
+            try (java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("port=")) {
+                        int v = parseSafe(line.substring(5));
+                        if (v > 0 && v <= 65535) return v;
+                    }
+                }
+            }
+        } catch (Throwable t) { /* 用默认端口 */ }
+        return 0;
+    }
+
     /**
      * 从 espd.conf 读 screen_w / screen_h（0 或读不到时返回 false）。
      * 配置优先于自动探测：多分辨率机型切换后 wm size 可能滞后，
      * 校准过的手工值更可靠。
      */
     static boolean readSizeFromConf() {
-        String path = System.getProperty("sco.conf");
-        if (path == null || path.isEmpty()) path = "/data/local/tmp/.esp/espd.conf";
+        String path = confPath();
         try {
             java.io.File f = new java.io.File(path);
             if (!f.canRead()) return false;
@@ -96,6 +132,9 @@ public class ScOverlay {
         }
 
         // 方式 1: wm size（最直接）
+        // 输出可能同时有两行：Physical size / Override size。实际显示尺寸是
+        // Override 那行（用户改过分辨率时两行不同，取 Physical 会画歪 15%），
+        // 所以遍历完再选，不能取第一个匹配就返回。
         try {
             ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", "wm size");
             pb.redirectErrorStream(true);
@@ -103,17 +142,21 @@ public class ScOverlay {
             java.io.BufferedReader br = new java.io.BufferedReader(
                     new java.io.InputStreamReader(pr.getInputStream(), StandardCharsets.UTF_8));
             String line;
+            int ow = 0, oh = 0, pw = 0, ph = 0;
+            java.util.regex.Pattern pat = java.util.regex.Pattern
+                    .compile(".*?([0-9]{3,5})\\s*x\\s*([0-9]{3,5}).*");
             while ((line = br.readLine()) != null) {
-                // "Physical size: 1272x2772" 或 "Override size: 1080x2354"
-                java.util.regex.Matcher m = java.util.regex.Pattern
-                        .compile(".*?([0-9]{3,5})\\s*x\\s*([0-9]{3,5}).*").matcher(line);
-                if (m.matches()) {
-                    int w = Integer.parseInt(m.group(1));
-                    int h = Integer.parseInt(m.group(2));
-                    if (w > 0 && h > 0) { W = w; H = h; br.close(); pr.destroy(); return true; }
-                }
+                java.util.regex.Matcher m = pat.matcher(line);
+                if (!m.matches()) continue;
+                int w = Integer.parseInt(m.group(1));
+                int h = Integer.parseInt(m.group(2));
+                if (w <= 0 || h <= 0) continue;
+                if (line.contains("Override")) { ow = w; oh = h; }
+                else if (line.contains("Physical")) { pw = w; ph = h; }
             }
             br.close(); pr.destroy();
+            if (ow > 0 && oh > 0) { W = ow; H = oh; return true; }
+            if (pw > 0 && ph > 0) { W = pw; H = ph; return true; }
         } catch (Throwable t) { /* 下一个 */ }
 
         // 方式 2: dumpsys display 里的 real WxH
@@ -220,34 +263,43 @@ public class ScOverlay {
         } catch (Throwable ignored) {}
     }
 
+    /** 一次性建好画笔：draw 走 30fps 热路径，每帧 new 会持续产生垃圾对象 */
+    static void initPaints() {
+        if (pLine != null) return;
+        android.graphics.Paint clear = new android.graphics.Paint();
+        clear.setXfermode(new android.graphics.PorterDuffXfermode(
+                android.graphics.PorterDuff.Mode.CLEAR));
+        pClear = clear;
+
+        android.graphics.Paint line = new android.graphics.Paint();
+        line.setAntiAlias(true);
+        line.setStrokeWidth(6f);
+        line.setColor(0xFFFF3030);
+        pLine = line;
+
+        android.graphics.Paint dot = new android.graphics.Paint();
+        dot.setAntiAlias(true);
+        dot.setColor(0xFFFFFFFF);
+        pDot = dot;
+    }
+
     static void draw(List<Target> us, Self self) {
         if (surf == null || !surf.isValid()) return;
+        if (pLine == null) initPaints();
         android.graphics.Canvas c = null;
         try {
             c = surf.lockCanvas(null);
             if (c == null) return;
 
             // B3: 用 CLEAR 模式清屏，否则上一帧残影不消失
-            android.graphics.Paint clear = new android.graphics.Paint();
-            clear.setXfermode(new android.graphics.PorterDuffXfermode(
-                    android.graphics.PorterDuff.Mode.CLEAR));
-            c.drawPaint(clear);
-
-            android.graphics.Paint line = new android.graphics.Paint();
-            line.setAntiAlias(true);
-            line.setStrokeWidth(6f);
-            line.setColor(0xFFFF3030);
-
-            android.graphics.Paint dot = new android.graphics.Paint();
-            dot.setAntiAlias(true);
-            dot.setColor(0xFFFFFFFF);
+            c.drawPaint(pClear);
 
             float sx = self.nx * W, sy = self.ny * H;
             for (Target u : us) {
                 if (u.nx < 0f || u.nx > 1f || u.ny < 0f || u.ny > 1f) continue;
                 float ex = u.nx * W, ey = u.ny * H;
-                c.drawLine(sx, sy, ex, ey, line);
-                c.drawCircle(ex, ey, 8f, dot);
+                c.drawLine(sx, sy, ex, ey, pLine);
+                c.drawCircle(ex, ey, 8f, pDot);
             }
         } catch (Throwable t) {
             // 单帧失败不致命
@@ -261,7 +313,10 @@ public class ScOverlay {
 
     public static void main(String[] args) {
         p("start sdk=" + android.os.Build.VERSION.SDK_INT + " domain=" + readCtx());
-        try { initLayer(); } catch (Throwable t) { p("initLayer FATAL: " + t); return; }
+        try { initLayer(); initPaints(); } catch (Throwable t) { p("initLayer FATAL: " + t); return; }
+
+        int cp = readPortFromConf();
+        if (cp > 0) PORT = cp;
 
         DatagramSocket sock;
         try {
@@ -269,7 +324,7 @@ public class ScOverlay {
             sock.setReuseAddress(true);
             sock.bind(new InetSocketAddress("127.0.0.1", PORT));
             sock.setSoTimeout(5000);   // 5 秒无包就检查 layer 存活
-            p("listening 127.0.0.1:" + PORT);
+            p("listening 127.0.0.1:" + PORT + (cp > 0 ? " (from conf)" : " (default)"));
         } catch (Throwable t) { p("bind FATAL: " + t); return; }
 
         byte[] buf = new byte[4096];
@@ -278,10 +333,12 @@ public class ScOverlay {
         boolean inFrame = false;
         int frames = 0, draws = 0;
         long lastDraw = 0;
+        // 复用同一个包对象：每帧 new DatagramPacket 同样是无谓的垃圾
+        DatagramPacket pkt = new DatagramPacket(buf, buf.length);
 
         while (true) {
             try {
-                DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                pkt.setLength(buf.length);
                 sock.receive(pkt);
 
                 int len = pkt.getLength();
