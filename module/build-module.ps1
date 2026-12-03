@@ -111,8 +111,9 @@ $zip2 = [System.IO.Compression.ZipFile]::OpenRead($Out)
 try {
   $names = @($zip2.Entries | ForEach-Object { $_.FullName })
 
-  # 旧架构残留：新模块里绝不该出现（出现说明有人把已删除的文件加回来了）
-  $bad = @($names | Where-Object { $_ -match '97_esp_module|libhw\.so|libhw\.config|esp\.apk|desk-watch' })
+  # 旧架构残留：新模块里绝不该出现（出现说明有人把已删除的文件加回来了）。
+  # 当前架构不含任何 APK，所以直接禁止 .apk 进入模块包。
+  $bad = @($names | Where-Object { $_ -match '97_esp_module|libhw\.so|libhw\.config|\.apk$|desk-watch' })
   if ($bad.Count -gt 0) { $badList = $bad -join ', '; throw "legacy files in zip: $badList" }
 
   $need = @('module.prop','service.d/97_espd.sh','bin/espd-supervisor.sh',

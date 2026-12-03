@@ -135,7 +135,7 @@ jobs:
                    docs/LEGACY-gadget.md docs/REPORT-DRAFTS.md; do
             test ! -e "$p" || { echo "legacy artifact came back: $p"; exit 1; }
           done
-          if git ls-files | grep -qE 'libhw\.(so|config)|esp\.apk'; then
+          if git ls-files | grep -qE 'libhw\.(so|config)|\.apk$'; then
             echo "gadget/APK artifact tracked again"; exit 1
           fi
 

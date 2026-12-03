@@ -211,9 +211,9 @@ ACE 的 `notes/04_detection_targets.md` 确实包含 root 检测（cert / apk ha
 └─────────────────────────────────────────────┘
 ```
 
-### 5.2 相对原项目的改进
+### 5.2 相对旧方案的改进
 
-| 项 | 原方案（esp.apk） | 现方案（ScOverlay） |
+| 项 | 旧方案（APK 悬浮窗，已移除） | 现方案（ScOverlay） |
 |---|---|---|
 | 载体 | 安装的 APK | app_process + dex |
 | 包名 | `com.sys.deskhelper`（可枚举） | **无** |
