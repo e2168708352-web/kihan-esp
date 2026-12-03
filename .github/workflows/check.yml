@@ -119,6 +119,28 @@ jobs:
           grep -q 'scoverlay.dex' module/build-module.ps1 || {
             echo "打包脚本未包含 scoverlay.dex"; exit 1; }
 
+      - name: 已知失效模式回归（防再犯）
+        run: |
+          # 1) 二进制必须被 chmod，不能只判断执行位（模块 zip 不保证权限）
+          grep -q 'chmod 755 "\$BIN"' module/service.d/97_espd.sh || {
+            echo "97_espd.sh 不再补执行位"; exit 1; }
+          grep -q 'chmod 755 "\$BIN"' module/bin/espd-supervisor.sh || {
+            echo "supervisor 不再补执行位"; exit 1; }
+          # 2) overlay 判活必须看 cmdline：只看进程名会命中系统的 app_process
+          grep -q 'com.esp.ScOverlay' scoverlay/scripts/espd-all.sh || {
+            echo "espd-all.sh 判活不看 cmdline"; exit 1; }
+          if grep -q 'grep app_process64 | grep -v grep' scoverlay/scripts/espd-all.sh; then
+            echo "espd-all.sh 又退回用进程名判活"; exit 1
+          fi
+          # 3) 自查脚本不得硬编码具体游戏包名（注释里的历史说明不算）
+          if grep -v '^[[:space:]]*#' scoverlay/scripts/ace-selfcheck.sh | grep -q 'com\.tencent\.KiHan'; then
+            echo "ace-selfcheck.sh 硬编码包名"; exit 1
+          fi
+          # 4) 版本号单一来源（module.prop 与 ESPD_VERSION 必须同主次版本）
+          MV=$(grep -m1 '^version=' module/module.prop | cut -d= -f2 | tr -d 'v \r\n')
+          EV=$(grep -m1 'define ESPD_VERSION' tools/espd/espd.h | sed 's/.*"\(.*\)".*/\1/')
+          case "$EV" in "$MV"*) ;; *) echo "ESPD_VERSION=$EV 与 module.prop v$MV 不一致"; exit 1;; esac
+
       - name: 主分支不含预编译二进制
         run: |
           test ! -e module/bin/espd-arm64 || { echo "espd-arm64 should not be committed (publish via Releases)"; exit 1; }
@@ -149,6 +171,12 @@ jobs:
 
       - name: 投影数学自测（纯 CPU，不需要设备）
         run: /tmp/espd-host selftest
+
+      - name: 数学往返测试（test_math，投影 + 四元数方向）
+        run: |
+          gcc -std=gnu11 -O1 -Wall -Wextra -Wno-unused-parameter \
+              -o /tmp/test-math tools/espd/test_math.c tools/espd/project.c -lm
+          /tmp/test-math
 
       - name: 静态分析（gcc -fanalyzer）
         run: |

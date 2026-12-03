@@ -85,6 +85,13 @@ int project_point(const mat4 *mv, const mat4 *proj,
 }
 
 void build_persp(mat4 *mp, float fov_deg, float aspect, float near_z, float far_z) {
+    /* 配置写错（fov=0 / near>=far / aspect=0）会让整屏坐标变成 NaN 或 inf，
+     * 表现为「线消失」而不是报错，所以在入口就夹到合法区间。 */
+    if (!(fov_deg > 1.0f && fov_deg < 179.0f)) fov_deg = 60.0f;
+    if (!(aspect > 0.01f && aspect < 100.0f)) aspect = 0.5f;
+    if (!(near_z > 0.0f)) near_z = 0.3f;
+    if (!(far_z > near_z)) far_z = near_z + 1000.0f;
+
     float rad = fov_deg * (float)M_PI / 180.0f;
     float f = 1.0f / tanf(rad * 0.5f);
     m4_zero(mp);
@@ -115,16 +122,22 @@ int project_selftest(char *msg, int cap) {
         snprintf(msg, (size_t)cap, "正前方点不在屏幕中心: %.4f %.4f", nx, ny);
         return -1;
     }
-    float rx, ry, lx, ly;
-    project_point(&mv, &mp, 2, 0, 10, &rx, &ry);
-    project_point(&mv, &mp, -2, 0, 10, &lx, &ly);
+    float rx = 0, ry = 0, lx = 0, ly = 0;
+    if (!project_point(&mv, &mp, 2, 0, 10, &rx, &ry) ||
+        !project_point(&mv, &mp, -2, 0, 10, &lx, &ly)) {
+        snprintf(msg, (size_t)cap, "侧前方点被判成相机后方");
+        return -1;
+    }
     if (!(rx > 0.5f && lx < 0.5f)) {
         snprintf(msg, (size_t)cap, "左右方向搞反: right=%.3f left=%.3f", rx, lx);
         return -1;
     }
-    float ux, uy, dx, dy;
-    project_point(&mv, &mp, 0, 2, 10, &ux, &uy);
-    project_point(&mv, &mp, 0, -2, 10, &dx, &dy);
+    float ux = 0, uy = 0, dx = 0, dy = 0;
+    if (!project_point(&mv, &mp, 0, 2, 10, &ux, &uy) ||
+        !project_point(&mv, &mp, 0, -2, 10, &dx, &dy)) {
+        snprintf(msg, (size_t)cap, "上下方向点被判成相机后方");
+        return -1;
+    }
     if (!(uy < 0.5f && dy > 0.5f)) {
         snprintf(msg, (size_t)cap, "上下方向搞反: up=%.3f down=%.3f", uy, dy);
         return -1;

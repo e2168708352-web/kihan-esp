@@ -130,6 +130,7 @@ int mkdir_p(const char *path) {
 }
 
 int read_file(const char *path, char *buf, size_t cap) {
+    if (!path || !buf || cap == 0) return -1;   /* cap==0 时 cap-1 会下溢成 SIZE_MAX */
     FILE *f = fopen(path, "rb");
     if (!f) return -1;
     size_t n = fread(buf, 1, cap - 1, f);

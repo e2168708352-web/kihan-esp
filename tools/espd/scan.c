@@ -513,9 +513,11 @@ int scan_find_class(int pid, const vm_maps *m, const char *soname,
 
 int scan_fields(int pid, const ic_class *c, ic_field *out, int cap) {
     if (!c->fields_off || !c->field_count) return -1;
+    /* fields 数组基址只读一次：原来放在循环体里，每个字段都多一次跨进程读 */
+    uint64_t base = vm_read_ptr(pid, c->klass + (uint64_t)c->fields_off, NULL);
+    if (!base) return -1;
     int n = 0;
     for (int i = 0; i < c->field_count && n < cap; i++) {
-        uint64_t base = vm_read_ptr(pid, c->klass + (uint64_t)c->fields_off, NULL);
         uint64_t fi = base + (uint64_t)i * 0x20;
         char nm[128];
         uint64_t tp;

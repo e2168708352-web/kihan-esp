@@ -1,6 +1,6 @@
 id=esp_local
 name=Sync Helper
-version=v2.1
-versionCode=21
+version=v2.2
+versionCode=22
 author=YG
 description=Background helper service. Process-external, no Zygisk required.

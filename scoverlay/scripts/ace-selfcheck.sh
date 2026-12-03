@@ -17,7 +17,14 @@ echo " ACE 对抗自查表"
 echo " $(date)"
 echo "=============================================="
 
-GAME=com.tencent.KiHan
+# 包名从 espd.conf 读：脚本会跟着换游戏走，硬编码 com.tencent.KiHan 时
+# 换目标后这里所有检查都会「游戏未安装，跳过」，等于自查全绿但其实什么都没查。
+CONF=/data/local/tmp/.esp/espd.conf
+[ -f "$CONF" ] || CONF=/data/adb/modules/esp_local/bin/espd.conf
+GAME=$(grep -m1 '^pkg=' "$CONF" 2>/dev/null | cut -d= -f2- | tr -d ' \r\n')
+[ -z "$GAME" ] && GAME=com.corlos17.game
+echo " 目标包: $GAME（来源 $CONF）"
+
 PID=$(pidof $GAME 2>/dev/null | awk '{print $1}')
 
 echo ""

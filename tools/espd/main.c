@@ -429,9 +429,17 @@ static int mode_daemon(const opts *o_in) {
     }
 
     /* corlos17 适配：包名/so 统一从 espd.conf 读取，避免每个脚本硬编码游戏包名。
-     * 命令行 --pkg / --so 仍可覆盖（调试其它目标时用）。 */
-    if (!o->pkg_set) o->pkg = conf_get(&cfg, "pkg", o->pkg);
-    o->so = conf_get(&cfg, "so", o->so);
+     * 命令行 --pkg / --so 仍可覆盖（调试其它目标时用）。
+     * 空值要挡住：conf 里写成 `so=` / `pkg=` 时 conf_get 会返回空串，
+     * vm_module_base("") 会匹配上任何 so（后缀比较长度为 0 恒真），整条链路读错进程。 */
+    if (!o->pkg_set) {
+        const char *pk = conf_get(&cfg, "pkg", o->pkg);
+        if (pk && *pk) o->pkg = pk;
+    }
+    {
+        const char *so = conf_get(&cfg, "so", o->so);
+        o->so = (so && *so) ? so : ESPD_DEFAULT_SO;
+    }
 
     /* 单实例：supervisor 用 pidof 兜了一层，这里再用 flock 兜一层，
      * 防止两条启动路径同时拉起时抢同一个 UDP 端口。fd 故意不关，随进程退出释放。 */
@@ -630,10 +638,10 @@ static int mode_daemon(const opts *o_in) {
             int sl = snprintf(st, sizeof st,
                 "{\"ts\":%ld,\"pid\":%d,\"il2cpp\":%llu,\"frames\":%ld,\"sent\":%ld,"
                 "\"errors\":%ld,\"drops\":%ld,\"behind\":%ld,\"cam\":%d,\"pvp\":%d,"
-                "\"uptime_ms\":%llu,\"domain\":\"%s\"}\n",
+                "\"uptime_ms\":%llu,\"version\":\"%s\",\"domain\":\"%s\"}\n",
                 (long)time(NULL), pid, (unsigned long long)r.il2cpp_base,
                 frames, sent, errors, drops, behind, cam_ok, r.ok_pvp,
-                (unsigned long long)(now_ms() - t0), domain);
+                (unsigned long long)(now_ms() - t0), ESPD_VERSION, domain);
             if (sl > 0 && (size_t)sl < sizeof st) write_file_atomic(status_path, st, (size_t)sl);
         }
         /* 日志每 300 帧（约 10s）一行：状态文件 1s 一写够用了，

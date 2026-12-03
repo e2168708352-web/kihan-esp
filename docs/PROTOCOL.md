@@ -5,8 +5,8 @@
 > v2 起生产者是进程外守护 `espd`（`process_vm_readv` 只读内存），不再是游戏进程里的 gadget 脚本。帧格式、端口、字段**一字不改**，所以悬浮窗绘制代码零改动。旧生产者见 [LEGACY-gadget.md](LEGACY-gadget.md)。
 
 ```
-目标: 127.0.0.1:29000   (UDP)
-发送: 每 2 帧一次（EVERY = 2）
+目标: 127.0.0.1:29000   (UDP，端口来自 espd.conf 的 port=)
+发送: 每个 tick 一帧（间隔 = espd.conf 的 interval_ms，默认 33ms）
 编码: UTF-8 文本，行尾 \n
 ```
 
@@ -62,6 +62,9 @@ SPLASH <pid>
 
 脚本初始化完成（tick 已挂上）时发一次。悬浮窗按 pid 去重，同一进程只播一次启动动画。
 
+> **v2 的 `espd` 不发这一行**（进程外读内存没有「挂 tick」这一步）。悬浮窗对缺省它是容错的，
+> 之前实测启动动画只是不会播放，不影响画线。
+
 ## 状态（不走 UDP）
 
 v2 用 `/data/local/tmp/.esp/status.json` 取代旧的 `.dh`，**不写游戏目录**。
@@ -69,12 +72,16 @@ v2 用 `/data/local/tmp/.esp/status.json` 取代旧的 `.dh`，**不写游戏目
 `espd` 每 30 帧原子写一次（先写 .tmp 再 rename，避免读到半个 JSON）：
 
 ```json
-{"ts":...,"pid":...,"il2cpp":...,"frames":...,"sent":...,"errors":...,"cam":1,"pvp":1,"uptime_ms":...,"domain":"u:r:ksu:s0"}
+{"ts":...,"pid":...,"il2cpp":...,"frames":...,"sent":...,"errors":...,
+ "drops":...,"behind":...,"cam":1,"pvp":1,"uptime_ms":...,"version":"2.2.0","domain":"u:r:ksu:s0"}
 ```
 
 - `cam=1` 相机解析/投影就绪
 - `pvp=1` 已解析并绑定 `PVPStatis`
 - `errors` UDP 发送累计失败数
+- `drops` 拿不到自己/敌人位姿而丢弃的帧数
+- `behind` 敌人落在相机后方的帧数
+- `version` espd 版本（与 `module.prop` 的 version 同主次版本）
 - `domain` 必须是 `u:r:ksu:s0`；掉到 `u:r:shell:s0` 就读不到 app 内存
 
 旧 `.dh`（`/data/user/0/com.tencent.KiHan/files/.dh`，`t=/mat=/ent=/tk=/pvp=/g=`）只在旧架构里由 gadget 写，v2 完全不碰。

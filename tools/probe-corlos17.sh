@@ -16,6 +16,8 @@ DIR=/data/local/tmp/.esp
 MOD=/data/adb/modules/esp_local
 BIN=$MOD/bin/espd-arm64
 [ -x "$BIN" ] || BIN=$DIR/bin/espd-arm64
+# 刷入的二进制不一定带执行位，先补一次再判断
+[ -f "$BIN" ] && [ ! -x "$BIN" ] && chmod 755 "$BIN" 2>/dev/null
 OUT=$DIR/corlos17-probe.txt
 CONF=$DIR/espd.conf
 

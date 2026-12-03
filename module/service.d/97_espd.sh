@@ -11,7 +11,20 @@ BIN=$MOD/bin/espd-arm64
 SUP=$MOD/bin/espd-supervisor.sh
 DIR=/data/local/tmp/.esp
 
-[ -x "$BIN" ] || exit 0
+# 模块 zip 里的文件不一定带执行位（打包工具/文件系统都可能丢掉），
+# 以前这里 `[ -x "$BIN" ] || exit 0` 会静默什么都不做，表现为「刷完模块开机不起 daemon」。
+# 现在先补权限，补不上才放弃，并且留一行日志，避免又变成无声失败。
+if [ ! -f "$BIN" ]; then
+  mkdir -p "$DIR" 2>/dev/null
+  echo "$(date '+%m-%d %H:%M:%S') 97_espd: 缺少 $BIN，模块不完整" >> "$DIR/espd.log" 2>/dev/null
+  exit 0
+fi
+[ -x "$BIN" ] || chmod 755 "$BIN" 2>/dev/null
+if [ ! -x "$BIN" ]; then
+  mkdir -p "$DIR" 2>/dev/null
+  echo "$(date '+%m-%d %H:%M:%S') 97_espd: $BIN 无法置为可执行，跳过自启" >> "$DIR/espd.log" 2>/dev/null
+  exit 0
+fi
 [ -f "$SUP" ] || exit 0
 
 mkdir -p "$DIR" 2>/dev/null

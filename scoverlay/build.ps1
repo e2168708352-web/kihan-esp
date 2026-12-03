@@ -33,10 +33,22 @@ $sdk = $env:ANDROID_HOME
 if (!$sdk) { $sdk = $env:ANDROID_SDK_ROOT }
 if (!$sdk) { throw '未设置 ANDROID_HOME / ANDROID_SDK_ROOT' }
 
-# build-tools 取版本号最大的一个
+# build-tools 取版本号最大的一个。
+# 只认纯 x.y.z 的目录名：预览版叫 "36.0.0-rc1" 之类，以前用
+# [version]($name -replace '[^0-9.]','') 会在脚本块里直接抛异常，整个构建挂掉。
 $btRoot = Join-Path $sdk 'build-tools'
 if (!(Test-Path $btRoot)) { throw "找不到 build-tools：$btRoot" }
-$bt = (Get-ChildItem $btRoot -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.]','') } -Descending | Select-Object -First 1).FullName
+$btDirs = Get-ChildItem $btRoot -Directory
+$bt = ($btDirs |
+  Where-Object { $_.Name -match '^\d+(\.\d+){1,2}$' } |
+  ForEach-Object { [pscustomobject]@{ Dir = $_.FullName; Ver = [version]$_.Name } } |
+  Sort-Object Ver -Descending |
+  Select-Object -First 1 -ExpandProperty Dir)
+if (!$bt) {
+  # 全是不规范的目录名：退回字符串排序，至少给出一个明确的候选
+  $bt = ($btDirs | Sort-Object Name -Descending | Select-Object -First 1).FullName
+}
+if (!$bt) { throw "找不到 build-tools：$btRoot" }
 $d8 = Join-Path $bt 'd8.bat'
 if (!(Test-Path $d8)) { $d8 = Join-Path $bt 'd8' }
 if (!(Test-Path $d8)) { throw "找不到 d8：$bt" }
@@ -47,9 +59,14 @@ if (!$AndroidJar) {
   if (!(Test-Path $cand)) {
     $platRoot = Join-Path $sdk 'platforms'
     if (!(Test-Path $platRoot)) { throw "找不到 platforms 目录：$platRoot" }
+    # 只认 android-<数字> 形态：预览版 platform 目录名里可能没有纯数字，
+    # 直接 [int] 转换会得到 0 甚至抛异常。
     $plat = (Get-ChildItem $platRoot -Directory |
-             Sort-Object { [int]($_.Name -replace '[^0-9]','') } -Descending |
-             Select-Object -First 1).FullName
+             Where-Object { $_.Name -match '^android-(\d+)$' } |
+             ForEach-Object { [pscustomobject]@{ Dir = $_.FullName; Api = [int]($_.Name -replace '^android-','') } } |
+             Sort-Object Api -Descending |
+             Select-Object -First 1 -ExpandProperty Dir)
+    if (!$plat) { throw "在 $platRoot 下没有 android-<数字> 形态的平台目录，请用 -AndroidJar 指定" }
     $cand = Join-Path $plat 'android.jar'
   }
   if (!(Test-Path $cand)) { throw '找不到 android.jar，请用 -AndroidJar 指定' }

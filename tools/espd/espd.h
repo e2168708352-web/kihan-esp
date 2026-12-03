@@ -17,7 +17,7 @@
 #include <stddef.h>
 #include <stdio.h>
 
-#define ESPD_VERSION "2.0.0"
+#define ESPD_VERSION "2.2.0"
 
 #ifndef ESPD_DEFAULT_PKG
 /* corlos17 适配：默认包名由 espd.conf 的 pkg= 决定；这里只是编译期兜底。

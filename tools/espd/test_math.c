@@ -83,7 +83,8 @@ int main(void) {
     mat4 mv, mp; float cp[3]={0,0,0}, cq[4]={0,0,0,1};
     build_view(&mv, cp, cq);
     build_persp(&mp, 60, 1, 0.1f, 1000);
-    float nx,ny;
+    /* 初始化成中心值：project_point 失败时不写 out，printf 仍会读它们 */
+    float nx=0.5f, ny=0.5f;
     CHECK(project_point(&mv,&mp,0,0,10,&nx,&ny) && fabsf(nx-0.5f)<1e-4f && fabsf(ny-0.5f)<1e-4f,
           "center point -> (%.4f, %.4f)", nx, ny);
 
@@ -92,7 +93,7 @@ int main(void) {
     float cq90[4]={0,0.70710678f,0,0.70710678f};  /* Y 90° */
     mat4 mv90; build_view(&mv90, cp, cq90);
     /* Y+90° 相机 forward 从 +Z 转到 +X，所以世界 (10,0,0) 是正前方 */
-    float x2,y2;
+    float x2=0.5f, y2=0.5f;
     int vis = project_point(&mv90,&mp,10,0,0,&x2,&y2);
     CHECK(vis && fabsf(x2-0.5f)<0.02f && fabsf(y2-0.5f)<0.02f,
           "camera yaw90: world +X point -> screen (%.4f, %.4f) vis=%d", x2,y2,vis);

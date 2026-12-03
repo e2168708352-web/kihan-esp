@@ -24,6 +24,7 @@ public class ScOverlay {
     static int PORT = DEFAULT_PORT;
     static final int MAX_TARGETS = 32;
     static final long MIN_FRAME_MS = 8;   // 最多 125fps，防 CPU 打满
+    static final long CLEAR_INTERVAL_MS = 500;  // 「本帧没有 A 行」时主动清屏的节流
 
     static Class<?> SCls, TCls;
     static Object sc, tx;
@@ -283,6 +284,23 @@ public class ScOverlay {
         pDot = dot;
     }
 
+    /** 只清屏、不画线：用于「这一帧没有任何 A 行」的场合 */
+    static void clearFrame() {
+        if (surf == null || !surf.isValid()) return;
+        if (pClear == null) initPaints();
+        android.graphics.Canvas c = null;
+        try {
+            c = surf.lockCanvas(null);
+            if (c == null) return;
+            c.drawPaint(pClear);
+        } catch (Throwable t) {
+        } finally {
+            if (c != null) {
+                try { surf.unlockCanvasAndPost(c); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     static void draw(List<Target> us, Self self) {
         if (surf == null || !surf.isValid()) return;
         if (pLine == null) initPaints();
@@ -333,6 +351,7 @@ public class ScOverlay {
         boolean inFrame = false;
         int frames = 0, draws = 0;
         long lastDraw = 0;
+        long lastClear = 0;
         // 复用同一个包对象：每帧 new DatagramPacket 同样是无谓的垃圾
         DatagramPacket pkt = new DatagramPacket(buf, buf.length);
 
@@ -356,11 +375,19 @@ public class ScOverlay {
                         if (inFrame) {
                             frames++;
                             long now = System.currentTimeMillis();
-                            // B5: 限速
-                            if (self.has && !targets.isEmpty() && (now - lastDraw) >= MIN_FRAME_MS) {
+                            // 只要收到 A 行就画 —— targets 为空时 draw 只做清屏。
+                            // 以前要求 !targets.isEmpty()，敌人消失后上一帧的线会一直挂在屏幕上，
+                            // 直到 5s 无包超时才 hideLayer，看起来像「幽灵敌人」。
+                            if (self.has && (now - lastDraw) >= MIN_FRAME_MS) {
                                 draw(targets, self);
                                 lastDraw = now;
                                 draws++;
+                            } else if (!self.has && (now - lastClear) >= CLEAR_INTERVAL_MS) {
+                                // daemon 在跑但这一帧没给出 A 行（未进对局 / 解析失败）。
+                                // 注意：只要还收得到包，socket 就不会超时，hideLayer 永不执行，
+                                // 所以这里必须主动清屏，否则旧线会永久留在屏幕上。
+                                clearFrame();
+                                lastClear = now;
                             }
                             if (frames % 300 == 0) {
                                 p("frames=" + frames + " draws=" + draws);

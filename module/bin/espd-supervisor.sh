@@ -75,7 +75,11 @@ fi
 
 log "=== supervisor start pid=$$ mod=$MOD"
 log "ctx=$(cat /proc/self/attr/current 2>/dev/null) uid=$(id -u)"
-[ -x "$BIN" ] || { log "FATAL: $BIN not executable"; exit 1; }
+# 模块 zip 里的二进制未必带执行位：先补，再判断。
+# 以前直接 `[ -x ] || FATAL` 会让「刷模块后开游戏没反应」变成一句无解日志。
+[ -f "$BIN" ] || { log "FATAL: $BIN 不存在"; exit 1; }
+[ -x "$BIN" ] || chmod 755 "$BIN" 2>/dev/null
+[ -x "$BIN" ] || { log "FATAL: $BIN 无法置为可执行"; exit 1; }
 
 # ---------- 配置：首次写入，已存在不覆盖 ----------
 if [ ! -f "$DIR/espd.conf" ] && [ -f "$CONF" ]; then

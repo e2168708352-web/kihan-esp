@@ -2,6 +2,54 @@
 
 格式：`版本 — 日期 — 主题`。只记影响行为或构建的改动。
 
+## v2.2 — 2026-12-03 — 全仓 bug 清扫
+
+### 修复（静默失效类）
+
+- **模块二进制没有执行位就整条链不启动**：`97_espd.sh` 的 `[ -x "$BIN" ] || exit 0` 与
+  supervisor 的 `[ -x ] || FATAL` 都只判断、不补权限。zip 里文件权限不由 PowerShell 打包器保证，
+  结果是「刷完模块开机什么都不发生，也没有任何日志」。现在两处都先 `chmod 755` 再判断，
+  失败才退出并写一行日志。
+- **`espd-all.sh` 用 `grep app_process64` 判悬浮窗存活**：系统自己的 app_process 进程也会命中，
+  脚本于是认为 overlay 已经在跑，实际一次都没启动（UDP 端口永远没人听）。改为按 cmdline
+  里的 `com.esp.ScOverlay` 精确判定。
+- **`espd-all.sh` 变量 `PORT` 一处两用**：先当 adb-over-TCP 端口（5555），后面又被 UDP 端口覆盖，
+  改端口时极易踩。拆成 `ADB_PORT` / `UDP_PORT`。
+- **`ace-selfcheck.sh` 硬编码 `com.tencent.KiHan`**：换目标后所有检查都变成「游戏未安装，跳过」，
+  自查永远全绿但什么都没查。改为从 `espd.conf` 读 `pkg=`。
+- **`espd-all.sh` 只在设备缺文件时才 push**：本地重新编译后跑一键脚本会静默用设备上的旧二进制，
+  表现为「修了 bug 但行为没变」。改为大小不一致就重推。
+- **`espd-all.sh` 按进程名判 daemon 存活**：`espd-arm64 selftest/scan` 也会命中，于是 daemon 永远不启动。
+  改为按 `ps -o ARGS` 里的 `espd-arm64 daemon` 精确匹配。
+- **ScOverlay 断线残影**：只有 `targets` 非空才重绘，敌人消失后上一帧的线会一直挂在屏幕上，
+  直到 5s 无包超时才隐藏。更糟的是 daemon 只要还在发 `FRAME/END`（解析不出 actor 时就是空帧），
+  socket 永不超时，`hideLayer` 永不执行 → 旧线永久残留。现在收到 A 行就重绘，
+  连续 500ms 没有 A 行就主动清屏。
+- **`so=` / `pkg=` 写成空值**：`vm_module_base("")` 的后缀比较恒真，会把随便一个 so 当 il2cpp。
+  空值回退默认。
+- **`build_persp` 参数非法**（`fov=0`、`near>=far`、`aspect=0`）产生 NaN/inf，表现为线消失而非报错。入口夹取。
+- **`project_selftest` 未检查 `project_point` 返回值**：数学上不会触发，但会读未初始化栈变量。补检查。
+- **`read_file(cap=0)`**：`cap-1` 下溢成 `SIZE_MAX`，越界写。补防御。
+- **`tools/espd/build.ps1` 按目录名字符串挑 NDK**：同时装了 `9.x` 和 `28.x` 时会选 `9.x`（字符串序）。
+  改为按版本号数值排序，并校验目录名形态。
+- **`scoverlay/build.ps1` 的 build-tools 版本解析**：目录名带 `-rc1` 之类时 `[version]` 直接抛异常，
+  整个构建挂掉。改为过滤纯 `x.y.z` 并带回退。
+
+### 优化
+
+- `scan_fields` 不再每个字段重复读一次 `fields` 基址。
+- `tools/espd/build.ps1 -WithTest`：编译 `espd-math-test-{arm64,arm}`，push 到设备跑，
+  覆盖投影/四元数往返（以前 `test_math.c` 没有任何构建入口，等于死代码）。
+- daemon 的 `status.json` 增加 `version` 字段，排障时能直接确认设备上跑的是哪一版。
+- `espd-all.sh stop` 会先停 supervisor 与 scoverlay-watch，再停 daemon 与 overlay
+  （只杀 daemon 会被 5s 内重新拉起）。
+
+### CI
+
+- `native` job 增加 `test_math` 的主机编译与执行。
+- 新增回归断言：二进制必须被 chmod、overlay 判活必须看 cmdline、自查脚本不得硬编码包名、
+  `ESPD_VERSION` 与 `module.prop` 版本必须一致。
+
 ## v2.1 — 2026-12-03 — 模块自启链路补齐 + 工程卫生
 
 ### 修复（会导致「刷完模块开游戏没线」）
